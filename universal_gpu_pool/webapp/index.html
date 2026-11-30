@@ -425,14 +425,14 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
           </div>
           <!-- local -->
           <div id="form-local" class="hide">
-            <label for="local-model">Modello (nome su Hugging Face, o incolla il link)</label>
-            <input id="local-model" type="text" list="local-models" placeholder="Es. Qwen/Qwen2.5-14B-Instruct" value="Qwen/Qwen2.5-14B-Instruct" autocomplete="off" spellcheck="false">
-            <datalist id="local-models">
-              <option value="Qwen/Qwen2.5-7B-Instruct">veloce</option>
-              <option value="Qwen/Qwen2.5-14B-Instruct">consigliato</option>
-              <option value="Qwen/Qwen2.5-32B-Instruct">grande, più lento</option>
-              <option value="mistralai/Mistral-7B-Instruct-v0.3">veloce</option>
-            </datalist>
+            <label for="local-model">Modello</label>
+            <div class="row" id="local-chips" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <button type="button" class="btn ghost sm" data-model="Qwen/Qwen2.5-7B-Instruct">7B · veloce</button>
+              <button type="button" class="btn ghost sm" data-model="Qwen/Qwen2.5-14B-Instruct">14B · consigliato</button>
+              <button type="button" class="btn ghost sm" data-model="Qwen/Qwen2.5-32B-Instruct">32B · grande, lento</button>
+              <button type="button" class="btn ghost sm" data-model="mistralai/Mistral-7B-Instruct-v0.3">Mistral 7B</button>
+            </div>
+            <input id="local-model" type="text" placeholder="…oppure scrivi o incolla il nome/link da Hugging Face" value="Qwen/Qwen2.5-7B-Instruct" autocomplete="off" spellcheck="false">
             <label for="local-text">La tua richiesta</label>
             <textarea id="local-text" placeholder="Scrivi qui cosa chiedere al modello…"></textarea>
             <label for="local-quant">Memoria</label>
@@ -1394,6 +1394,7 @@ $$('#choices .choice').forEach(btn => {
   btn.ondblclick = () => setStep(2);
 });
 
+document.querySelectorAll('#local-chips [data-model]').forEach(b => { b.onclick = () => { $('#local-model').value = b.dataset.model; toast('Scelto: ' + b.textContent, 1800); }; });
 $('#btn-next1').onclick = () => setStep(2);
 $('#btn-back2').onclick = () => setStep(1);
 $('#btn-next2').onclick = () => {
