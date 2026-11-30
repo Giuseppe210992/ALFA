@@ -3,7 +3,8 @@ import { CONTACT, UNITS } from "./config.js";
 /** Dati del titolare: letti da segreti Cloudflare, mai scritti nel repository. */
 export interface Legal {
   name: string;
-  vat: string;
+  /** Facoltativa: una persona fisica senza partita IVA non la imposta. Non inserire il codice fiscale. */
+  vat?: string;
   address: string;
 }
 
@@ -11,10 +12,13 @@ export function legalFromEnv(env: Record<string, string | undefined>): Legal | n
   const name = env.LEGAL_NAME?.trim();
   const vat = env.LEGAL_VAT?.trim();
   const address = env.LEGAL_ADDRESS?.trim();
-  return name && vat && address ? { name, vat, address } : null;
+  if (!name || !address) return null;
+  return vat ? { name, vat, address } : { name, address };
 }
 
 const UPDATED = "30 novembre 2026";
+
+const vatPart = (l: Legal) => (l.vat ? `, P. IVA ${esc(l.vat)}` : "");
 
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -56,7 +60,7 @@ export function privacyPage(l: Legal): string {
 <p class="muted">Aggiornata al ${UPDATED}</p>
 
 <h2>1. Titolare del trattamento</h2>
-<p>${esc(l.name)}, ${esc(l.address)}, P. IVA ${esc(l.vat)}.<br>
+<p>${esc(l.name)}, ${esc(l.address)}${vatPart(l)}.<br>
 Contatto per la privacy: <a href="mailto:${CONTACT.email}">${CONTACT.email}</a>.</p>
 
 <h2>2. Che cos'è questo servizio</h2>
@@ -107,7 +111,7 @@ export function termsPage(l: Legal): string {
 <p class="muted">Aggiornati al ${UPDATED}</p>
 
 <h2>1. Chi siamo</h2>
-<p>Il servizio è offerto da ${esc(l.name)}, ${esc(l.address)}, P. IVA ${esc(l.vat)} (di seguito «Room&amp;Relax»). Contatti: <a href="mailto:${CONTACT.email}">${CONTACT.email}</a>, ${CONTACT.phone}.</p>
+<p>Il servizio è offerto da ${esc(l.name)}, ${esc(l.address)}${vatPart(l)} (di seguito «Room&amp;Relax»). Contatti: <a href="mailto:${CONTACT.email}">${CONTACT.email}</a>, ${CONTACT.phone}.</p>
 
 <h2>2. Oggetto del servizio</h2>
 <p>Il servizio consente di consultare tramite assistenti di intelligenza artificiale l'elenco delle camere, i prezzi indicativi e la disponibilità indicativa, e di preparare una richiesta di prenotazione da inviarci via email o WhatsApp.</p>

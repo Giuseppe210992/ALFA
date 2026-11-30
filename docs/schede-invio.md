@@ -6,7 +6,7 @@ Requisiti verificati il 30/11/2026 sulla documentazione ufficiale; possono cambi
 
 ## Prima di inviare (comune)
 
-- [ ] Impostare i segreti `LEGAL_NAME`, `LEGAL_VAT`, `LEGAL_ADDRESS` nel Worker (tipo **Secret**): senza, `/privacy` e `/termini` rispondono 503.
+- [ ] Impostare i segreti `LEGAL_NAME` (nome del titolare) e `LEGAL_ADDRESS` (recapito) nel Worker (tipo **Secret**); `LEGAL_VAT` solo se c'è una partita IVA. **Non inserire il codice fiscale**. Senza nome e recapito, `/privacy` e `/termini` rispondono 503.
 - [ ] Far rileggere `/privacy` e `/termini` a un professionista (sono bozze, non consulenza legale).
 - [ ] Logo quadrato, almeno 48×48 px, PNG/JPEG/WebP/SVG, max 5 MiB (meglio 512×512), anche in versione per tema scuro.
 - [ ] Confermare che nella dashboard Cloudflare i log del Worker (Observability → Logs) siano **spenti**, coerentemente con l'informativa.
