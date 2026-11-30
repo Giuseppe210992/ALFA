@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Room&amp;Relax">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b181e"/>
+      <stop offset="1" stop-color="#2f2933"/>
+    </linearGradient>
+    <pattern id="rombi" width="64" height="64" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0H64M0 0V64" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1.2" fill="none"/>
+    </pattern>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#rombi)"/>
+  <rect x="64" y="62" width="384" height="388" fill="none" stroke="#ffffff" stroke-width="6"/>
+  <g fill="#ffffff" font-family="Inter, 'Inter Display', 'Futura', 'Century Gothic', Arial, sans-serif" font-weight="800" text-anchor="middle">
+    <text x="256" y="168" font-size="84" textLength="254" lengthAdjust="spacingAndGlyphs">ROOM</text>
+    <text x="256" y="292" font-size="76">&amp;</text>
+    <text x="256" y="408" font-size="84" textLength="236" lengthAdjust="spacingAndGlyphs">RELAX</text>
+  </g>
+</svg>
