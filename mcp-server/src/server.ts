@@ -13,6 +13,13 @@ const READ_ONLY = {
   openWorldHint: false,
 } as const;
 
+const TITLES = {
+  list_rooms: "Elenco camere",
+  check_availability: "Verifica disponibilità",
+  get_quote: "Preventivo",
+  prepare_booking_request: "Prepara richiesta di prenotazione",
+} as const;
+
 const STATUS_LABEL: Record<Status, string> = {
   available: "disponibile (da confermare con la struttura)",
   busy: "non disponibile in queste date",
@@ -65,7 +72,7 @@ export function createServer(deps: Deps): McpServer {
       description:
         "Elenca le camere di Room&Relax a Scauri (Minturno, LT) con capienza, descrizione e prezzo indicativo per stagione.",
       inputSchema: {},
-      annotations: READ_ONLY,
+      annotations: { ...READ_ONLY, title: TITLES["list_rooms"] },
     },
     async () => {
       const lines = UNITS.map(
@@ -96,7 +103,7 @@ export function createServer(deps: Deps): McpServer {
         check_out: dateField("Data di partenza"),
         guests: z.number().int().min(1).max(10).describe("Numero di ospiti"),
       },
-      annotations: READ_ONLY,
+      annotations: { ...READ_ONLY, title: TITLES["check_availability"] },
     },
     async ({ check_in, check_out, guests }) => {
       const err = validateStay(check_in, check_out, today());
@@ -137,7 +144,7 @@ export function createServer(deps: Deps): McpServer {
         check_in: dateField("Data di arrivo"),
         check_out: dateField("Data di partenza"),
       },
-      annotations: READ_ONLY,
+      annotations: { ...READ_ONLY, title: TITLES["get_quote"] },
     },
     async ({ check_in, check_out }) => {
       const err = validateStay(check_in, check_out, today());
@@ -166,7 +173,7 @@ export function createServer(deps: Deps): McpServer {
         guests: z.number().int().min(1).max(10).describe("Numero di ospiti"),
         guest_name: z.string().max(100).optional().describe("Nome dell'ospite (facoltativo)"),
       },
-      annotations: READ_ONLY,
+      annotations: { ...READ_ONLY, title: TITLES["prepare_booking_request"] },
     },
     async ({ room_id, check_in, check_out, guests, guest_name }) => {
       const unit = findUnit(room_id);

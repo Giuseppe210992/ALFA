@@ -37,6 +37,8 @@ it("espone le 4 tool, tutte in sola lettura", async () => {
     ["check_availability", "get_quote", "list_rooms", "prepare_booking_request"],
   );
   expect(tools.every((t) => t.annotations?.readOnlyHint === true)).toBe(true);
+  // La directory richiede annotations.title (oltre al title di primo livello).
+  expect(tools.every((t) => typeof t.annotations?.title === "string" && t.annotations.title.length > 0)).toBe(true);
 });
 
 it("check_availability: 203 occupata, tripla libera, 201 sconosciuta", async () => {
