@@ -5,3 +5,14 @@ compatibility_flags = ["nodejs_compat"]
 
 # I link iCal sono segreti: NON metterli qui.
 # Impostali con: npx wrangler secret put ICAL_URLS_CAMERA_203   (e per le altre camere)
+
+# Privacy: niente log né tracce delle richieste (coerente con l'informativa).
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+invocation_logs = false
+
+[observability.traces]
+enabled = false
