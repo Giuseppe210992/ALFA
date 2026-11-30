@@ -9,6 +9,9 @@ SPLAT_RUNNER_NAME = "_gpool_splat_runner.py"
 SPLAT_SETUP_NAME = "_gpool_splat_setup.sh"
 # fotogrammi massimi per modello sulla GPU gratuita di Kaggle (T4, ~15 GB); se la memoria finisce il programma dimezza da solo
 DA3_FRAMES = {"large": 80, "base": 120, "small": 160}
+# video lungo: si spezza in pezzi (fotogrammi per pezzo, per modello) lavorati in parallelo sulle GPU disponibili e poi riuniti
+DA3_CHUNK = {"large": 48, "base": 80, "small": 100}
+DA3_TOTAL = 240
 RUNNER_NAME = "_gpool_lingbot_runner.py"
 PREP_NAME = "_gpool_prep_images.py"
 FRAMES_DIR = "/tmp/gpool_frames"
@@ -72,7 +75,9 @@ def da3_cfg(scene, opts):
     model = opts.get("da3_model", "large")
     if model not in DA3_FRAMES:
         raise ValueError("da3_model deve essere uno tra: " + ", ".join(sorted(DA3_FRAMES)))
-    frames = int(opts.get("max_frames", DA3_FRAMES[model]))
+    frames = int(opts.get("max_frames", DA3_TOTAL))
+    chunk = int(opts.get("chunk", DA3_CHUNK[model]))
+    overlap = int(opts.get("overlap", 8))
     # Il pacchetto non si installa (richiede la cronologia git): si usa src/ direttamente. Le librerie si installano una a una:
     # se una non ha una versione per questo Python non si ferma tutto (il programma ha comunque dei segnaposto).
     setup = opts.get("setup")
@@ -82,7 +87,7 @@ def da3_cfg(scene, opts):
     prep_cmd = f"python {PREP_NAME} {{{key}}} {FRAMES_DIR}"
     prep_cmd += f" --fps {int(opts.get('fps', 5))} --max-frames {max(frames * 2, 120)}" if key == "video" else ""
     run_cmd = (f"python {DA3_RUNNER_NAME} --repo . --images {FRAMES_DIR} --out {{OUT}} --model {model} --max-frames {frames} "
-               f"--conf-percentile {float(opts.get('conf_percentile', 40))}")
+               f"--chunk {chunk} --overlap {overlap} --conf-percentile {float(opts.get('conf_percentile', 40))}")
     return {"setup": setup, "run": f"{prep_cmd} && {run_cmd}", "input_key": key,
             "files": {DA3_RUNNER_NAME: runner, PREP_NAME: prep},
             "title": "Depth Anything 3 (3D)", "gpu": True, "timeout_s": int(opts.get("timeout_s", 3600))}
