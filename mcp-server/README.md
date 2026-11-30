@@ -64,3 +64,7 @@ Il comando `deploy` stampa l'indirizzo, del tipo `https://roomandrelax-mcp.<acco
 Un dominio proprio (es. `mcp.roomandrelax.it`) è facoltativo: richiede che il DNS del dominio sia gestito da Cloudflare, quindi per ora conviene usare l'indirizzo `workers.dev`.
 
 Prova in locale con il runtime di Workers: `npx wrangler dev`.
+
+## Log e tracce
+
+`wrangler.toml` imposta `observability` su spento: a ogni deploy Cloudflare disattiva log e tracce delle richieste, coerentemente con l'informativa privacy. Un'eventuale modifica manuale dalla dashboard viene sovrascritta al deploy successivo.
