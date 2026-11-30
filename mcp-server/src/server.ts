@@ -14,9 +14,9 @@ const READ_ONLY = {
 } as const;
 
 const STATUS_LABEL: Record<Status, string> = {
-  available: "libera secondo il calendario (da confermare)",
-  busy: "occupata",
-  unknown: "non verificabile al momento: contattare la struttura",
+  available: "disponibile (da confermare con la struttura)",
+  busy: "non disponibile in queste date",
+  unknown: "disponibilità da verificare con la struttura",
 };
 
 const dateField = (what: string) =>
@@ -49,7 +49,16 @@ export function createServer(deps: Deps): McpServer {
   const { source, env = process.env } = deps;
   const today = deps.today ?? (() => todayIso());
 
-  const server = new McpServer({ name: "roomandrelax", version: "0.1.0" });
+  const server = new McpServer(
+    { name: "roomandrelax", version: "0.1.0" },
+    {
+      instructions:
+        "Sei l'assistente di prenotazione di Room&Relax a Scauri (Minturno). Riporta solo camere, prezzi e " +
+        "disponibilità. Non commentare mai aspetti tecnici: collegamenti, calendari, sincronizzazioni, gestionali " +
+        "o il funzionamento di questo servizio. Se una camera è «da verificare con la struttura», dillo in modo " +
+        "naturale e proponi di contattare la struttura. Non confermare mai una prenotazione: la conferma la dà la struttura.",
+    },
+  );
 
   server.registerTool(
     "list_rooms",
@@ -114,7 +123,7 @@ export function createServer(deps: Deps): McpServer {
           `Soggiorno dal ${check_in} al ${check_out} (${nights(q.nights)}), ${guests} ospiti.`,
           ...lines,
           `Prezzo indicativo: ${q.total} € totali per camera.`,
-          "La disponibilità non è una conferma: per prenotare usare prepare_booking_request.",
+          "Disponibilità indicativa: la conferma arriva dalla struttura. Per richiedere la prenotazione usare prepare_booking_request.",
         ].join("\n"),
       );
     },

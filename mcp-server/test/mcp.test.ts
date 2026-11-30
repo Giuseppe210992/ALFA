@@ -42,9 +42,14 @@ it("espone le 4 tool, tutte in sola lettura", async () => {
 it("check_availability: 203 occupata, tripla libera, 201 sconosciuta", async () => {
   const r = await call("check_availability", { check_in: "2027-07-11", check_out: "2027-07-12", guests: 2 });
   expect(r.err).toBe(false);
-  expect(r.text).toMatch(/Camera 203.*occupata/);
-  expect(r.text).toMatch(/Tripla Classic.*libera/);
-  expect(r.text).toMatch(/Camera 201.*non verificabile/);
+  expect(r.text).toMatch(/Camera 203.*non disponibile/);
+  expect(r.text).toMatch(/Tripla Classic.*disponibile \(da confermare/);
+  expect(r.text).toMatch(/Camera 201.*da verificare con la struttura/);
+});
+
+it("la risposta non contiene linguaggio tecnico (calendario, collegamento, sincronizzazione)", async () => {
+  const r = await call("check_availability", { check_in: "2027-07-11", check_out: "2027-07-12", guests: 2 });
+  expect(r.text).not.toMatch(/calendari|collegament|sincroniz|iCal|verificabile/i);
 });
 
 it("3 ospiti: solo la tripla", async () => {
