@@ -48,8 +48,7 @@ export const UNITS: Unit[] = [
     description:
       "Camera privata al secondo piano, nei pressi della stazione, con letto matrimoniale, bagno privato e balcone.",
     amenities: ["bagno privato", "balcone", "TV 42\"", "posto auto"],
-    // Struttura di appartenenza e capienza da confermare con il gestore.
-    verified: false,
+    verified: true,
   },
 ];
 
