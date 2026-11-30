@@ -39,23 +39,28 @@ Regole prudenti: una camera è "libera" solo se **tutte** le fonti configurate r
 ```bash
 npm install
 npm test
-npm run build && PORT=8787 npm start   # POST http://localhost:8787/mcp
+npm run dev        # server Node locale: POST http://localhost:8787/mcp
 ```
 
 Endpoint MCP: `POST /mcp` (stateless, Streamable HTTP). Salute: `GET /health`.
-Limite: 60 richieste/minuto per IP.
+`src/index.ts` è l'ingresso Node per lo sviluppo locale; `src/worker.ts` è quello usato in produzione su Cloudflare.
 
-## Deploy su Fly.io
+## Deploy gratuito su Cloudflare Workers
 
-Scelto per costi bassi e avvio rapido dopo l'inattività. Serve `flyctl` e un account Fly.
+Il piano gratuito non richiede carta e include 100.000 richieste al giorno. Serve solo un account Cloudflare.
 
 ```bash
 cd mcp-server
-fly launch --no-deploy --copy-config --name roomandrelax-mcp   # usa fly.toml
-fly secrets set ICAL_URLS_TRIPLA_CLASSIC="..." ICAL_URLS_CAMERA_203="..." ICAL_URLS_CAMERA_201="..."
-fly deploy
-curl https://roomandrelax-mcp.fly.dev/health   # ok
+npm install
+npx wrangler login
+npx wrangler secret put ICAL_URLS_TRIPLA_CLASSIC   # incolla il link iCal quando richiesto
+npx wrangler secret put ICAL_URLS_CAMERA_203
+npx wrangler secret put ICAL_URLS_CAMERA_201
+npx wrangler deploy
 ```
 
-Per un dominio proprio (es. `mcp.roomandrelax.it`): `fly certs add mcp.roomandrelax.it` e un record CNAME verso `roomandrelax-mcp.fly.dev` nel DNS del dominio.
-Il punto di connessione da inserire in Claude e ChatGPT è `https://<dominio>/mcp`.
+Il comando `deploy` stampa l'indirizzo, del tipo `https://roomandrelax-mcp.<account>.workers.dev`. Il punto di connessione per Claude e ChatGPT è quell'indirizzo seguito da `/mcp`. Verifica con `/health` (deve rispondere `ok`).
+
+Un dominio proprio (es. `mcp.roomandrelax.it`) è facoltativo: richiede che il DNS del dominio sia gestito da Cloudflare, quindi per ora conviene usare l'indirizzo `workers.dev`.
+
+Prova in locale con il runtime di Workers: `npx wrangler dev`.

@@ -1,0 +1,7 @@
+name = "roomandrelax-mcp"
+main = "src/worker.ts"
+compatibility_date = "2025-09-01"
+compatibility_flags = ["nodejs_compat"]
+
+# I link iCal sono segreti: NON metterli qui.
+# Impostali con: npx wrangler secret put ICAL_URLS_CAMERA_203   (e per le altre camere)

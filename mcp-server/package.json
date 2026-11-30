@@ -3,13 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Server MCP (sola lettura) per consultare disponibilità e prezzi di Room&Relax da Claude e ChatGPT.",
+  "description": "Server MCP (sola lettura) per consultare disponibilit\u00e0 e prezzi di Room&Relax da Claude e ChatGPT.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "dev": "tsx src/index.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "deploy": "wrangler deploy"
   },
   "engines": {
     "node": ">=20"
@@ -22,6 +23,7 @@
     "@types/node": "^26.6.11",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1"
   }
 }
