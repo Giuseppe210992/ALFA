@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { IcalSource } from "./ical.js";
 import { createServer } from "./server.js";
 import { diagnose } from "./diag.js";
+import { iconBytes } from "./icon.js";
 import { docsPage, legalFromEnv, privacyPage, termsPage } from "./pages.js";
 
 // La cache dei calendari vive finché l'istanza resta attiva (best effort).
@@ -30,6 +31,10 @@ export default {
     }
     if (pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_CHALLENGE_TOKEN)
       return new Response(env.OPENAI_CHALLENGE_TOKEN, { headers: { "content-type": "text/plain" } });
+    if (pathname === "/icon.png" || pathname === "/favicon.ico" || pathname === "/favicon.png")
+      return new Response(iconBytes(), {
+        headers: { "content-type": "image/png", "cache-control": "public, max-age=86400" },
+      });
     if (pathname === "/diag")
       return new Response(JSON.stringify(await diagnose(env as NodeJS.ProcessEnv), null, 2), {
         headers: { "content-type": "application/json", "cache-control": "no-store" },

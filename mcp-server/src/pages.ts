@@ -30,6 +30,7 @@ function layout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Room&amp;Relax</title>
+<link rel="icon" type="image/png" href="/icon.png">
 <style>
   :root { color-scheme: light dark; --fg:#1d2733; --bg:#fff; --muted:#5b6673; --line:#dfe4ea; --accent:#0b6e8a; }
   @media (prefers-color-scheme: dark) { :root { --fg:#e6ebf0; --bg:#14181d; --muted:#9aa6b2; --line:#2a323b; --accent:#6cc4dd; } }
