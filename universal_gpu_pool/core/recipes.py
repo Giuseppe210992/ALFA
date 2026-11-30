@@ -111,3 +111,32 @@ def splat_cfg(scene, opts):
             "files": {SPLAT_RUNNER_NAME: runner, SPLAT_SETUP_NAME: setup_sh, PREP_NAME: prep},
             "title": "Gaussian Splatting (3D)", "gpu": True, "timeout_s": int(opts.get("timeout_s", 10800)),
             "setup_timeout_s": 3600}
+
+
+LLM_RUNNER_NAME = "_gpool_llm_runner.py"
+LLM_PROMPTS_NAME = "_gpool_prompts.json"
+
+
+def llm_cfg(prompts, opts):
+    """Config per l'adapter github_repo che esegue un modello LLM di Hugging Face su Kaggle (nessun repository da scaricare)."""
+    import json
+    adapters = Path(__file__).resolve().parent.parent / "adapters"
+    runner = (adapters / "llm_runner.py").read_text(encoding="utf-8")
+    model = str(opts.get("model") or "").strip()
+    if not model or " " in model or model.count("/") != 1:
+        raise ValueError("indica il modello nel formato «autore/nome», per esempio Qwen/Qwen2.5-7B-Instruct")
+    quant = opts.get("quant") or "auto"
+    if quant not in ("auto", "none", "8bit", "4bit"):
+        raise ValueError("quant deve essere auto, none, 8bit o 4bit")
+    items = [{"id": p.get("id", i + 1), "prompt": str(p.get("prompt", ""))} if isinstance(p, dict) else {"id": i + 1, "prompt": str(p)}
+             for i, p in enumerate(prompts)]
+    if not items or any(not it["prompt"].strip() for it in items):
+        raise ValueError("scrivi almeno una richiesta per il modello")
+    setup = opts.get("setup")
+    if setup is None:
+        setup = ["pip install -q -U transformers accelerate bitsandbytes sentencepiece protobuf"]
+    run = (f"python {LLM_RUNNER_NAME} --model {model} --prompts {LLM_PROMPTS_NAME} --out {{OUT}} --quant {quant} "
+           f"--max-new-tokens {int(opts.get('max_tokens', 512))} --temperature {float(opts.get('temperature', 0.3))}")
+    return {"setup": setup, "run": run, "files": {LLM_RUNNER_NAME: runner, LLM_PROMPTS_NAME: json.dumps(items, ensure_ascii=False)},
+            "title": "LLM: " + model.split("/")[-1], "gpu": True, "timeout_s": int(opts.get("timeout_s", 3600)),
+            "setup_timeout_s": 1500}

@@ -281,15 +281,18 @@ def main():
         res["stage"] = "clone"
         shutil.rmtree(REPO, ignore_errors=True)
         ref = CFG.get("ref") or ""
-        cmd = "git clone --depth 1 %s %s %s" % (("--branch " + shlex.quote(ref)) if ref else "",
-                                                shlex.quote(CFG["clone_url"]), shlex.quote(REPO))
-        rc = run_sh(cmd, TMP, 900, env)
-        if rc != 0 and ref:     # forse è un commit, non un ramo
-            shutil.rmtree(REPO, ignore_errors=True)
-            rc = run_sh("git clone %s %s && cd %s && git checkout %s" % (shlex.quote(CFG["clone_url"]), shlex.quote(REPO),
-                                                                          shlex.quote(REPO), shlex.quote(ref)), TMP, 900, env)
-        if rc != 0:
-            raise RuntimeError("impossibile scaricare il progetto da GitHub (link o ramo errati?)")
+        if not CFG.get("clone_url"):        # nessun repository (es. un modello LLM): cartella vuota dove mettere i file
+            os.makedirs(REPO, exist_ok=True)
+        else:
+            cmd = "git clone --depth 1 %s %s %s" % (("--branch " + shlex.quote(ref)) if ref else "",
+                                                    shlex.quote(CFG["clone_url"]), shlex.quote(REPO))
+            rc = run_sh(cmd, TMP, 900, env)
+            if rc != 0 and ref:     # forse è un commit, non un ramo
+                shutil.rmtree(REPO, ignore_errors=True)
+                rc = run_sh("git clone %s %s && cd %s && git checkout %s" % (shlex.quote(CFG["clone_url"]), shlex.quote(REPO),
+                                                                              shlex.quote(REPO), shlex.quote(ref)), TMP, 900, env)
+            if rc != 0:
+                raise RuntimeError("impossibile scaricare il progetto da GitHub (link o ramo errati?)")
         try:
             res["commit"] = subprocess.check_output(["git", "-C", REPO, "rev-parse", "HEAD"], text=True).strip()
         except Exception:

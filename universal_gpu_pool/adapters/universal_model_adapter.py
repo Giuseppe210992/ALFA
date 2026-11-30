@@ -45,11 +45,13 @@ def _messages(item):
 
 class UniversalModelAdapter(BaseAdapter):
     name = "universal_model"
-    RUNTIMES = ("llama_cpp", "hf_transformers", "remote_api", "command")
+    RUNTIMES = ("llama_cpp", "hf_transformers", "remote_api", "command", "kaggle")
 
     def plan(self, items, params, limits):
         """Suddivide gli item in batch. Per remote_api usa batch più grandi (rate-limit gestito dal backend)."""
         runtime = params.get("runtime", "remote_api")
+        if runtime == "kaggle":
+            return self._plan_kaggle(items, params)
         default_bs = 32 if runtime == "remote_api" else 8
         size = int(params.get("options", {}).get("batch_size", params.get("batch_size", default_bs)))
         # items possono essere già lista di dict o stringhe
@@ -66,7 +68,24 @@ class UniversalModelAdapter(BaseAdapter):
             for k, i in enumerate(range(0, len(norm), size))
         ]
 
+    def _plan_kaggle(self, items, params):
+        """runtime «kaggle»: il modello LLM gira su una GPU gratuita di Kaggle (2 T4), anche se questo computer non ha GPU."""
+        from core.recipes import llm_cfg
+        opts = dict(params.get("options") or {})
+        opts["model"] = params.get("model_ref") or opts.get("model")
+        rc = llm_cfg(items, opts)
+        cfg = {"repo_url": "https://huggingface.co/" + opts["model"], "clone_url": "", "ref": "", "setup": rc["setup"], "run": rc["run"],
+               "values": {}, "downloads": {}, "outputs": [], "timeout_s": rc["timeout_s"], "setup_timeout_s": rc["setup_timeout_s"],
+               "gpu": True, "title": rc["title"], "files": rc["files"], "uploads": {}}
+        return [{"id": "step_001", "depends_on": [], "payload": {"cfg": cfg}}]
+
     def run_step(self, ctx):
+        if "cfg" in ctx.step["payload"]:                       # runtime kaggle: lo esegue l'adapter github_repo
+            from adapters.github_repo_adapter import GitHubRepoAdapter
+            ad = GitHubRepoAdapter()
+            ad.run_step(ctx)
+            self.last_metrics = getattr(ad, "last_metrics", None)
+            return
         params = dict(ctx.params)
         runtime = params.get("runtime", "remote_api")
         if runtime not in self.RUNTIMES:

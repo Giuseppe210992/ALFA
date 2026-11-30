@@ -329,7 +329,7 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
             </button>
             <button type="button" class="choice" data-mode="local">
               <span class="ico">🖥️</span>
-              <span><b>Usa la GPU del pool</b><span>Modello locale sui nodi gratuiti (Kaggle/Colab). Per modelli medi, quando le API non bastano.</span></span>
+              <span><b>Modello AI grande (LLM)</b><span>Fa girare un modello di Hugging Face su Kaggle (2 GPU), anche se il tuo computer non ha GPU. Una risposta richiede qualche minuto.</span></span>
             </button>
             <button type="button" class="choice" data-mode="advanced">
               <span class="ico">🧩</span>
@@ -425,17 +425,24 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
           </div>
           <!-- local -->
           <div id="form-local" class="hide">
-            <label for="local-model">Modello (nome Hugging Face o file)</label>
-            <input id="local-model" type="text" placeholder="Es. Qwen/Qwen2.5-14B-Instruct" value="Qwen/Qwen2.5-14B-Instruct">
-            <label for="local-text">Testo / prompt</label>
-            <textarea id="local-text" placeholder="Scrivi qui la richiesta per il modello locale…"></textarea>
-            <label for="local-quant">Quantizzazione</label>
+            <label for="local-model">Modello (nome su Hugging Face, o incolla il link)</label>
+            <input id="local-model" type="text" list="local-models" placeholder="Es. Qwen/Qwen2.5-14B-Instruct" value="Qwen/Qwen2.5-14B-Instruct" autocomplete="off" spellcheck="false">
+            <datalist id="local-models">
+              <option value="Qwen/Qwen2.5-7B-Instruct">veloce</option>
+              <option value="Qwen/Qwen2.5-14B-Instruct">consigliato</option>
+              <option value="Qwen/Qwen2.5-32B-Instruct">grande, più lento</option>
+              <option value="mistralai/Mistral-7B-Instruct-v0.3">veloce</option>
+            </datalist>
+            <label for="local-text">La tua richiesta</label>
+            <textarea id="local-text" placeholder="Scrivi qui cosa chiedere al modello…"></textarea>
+            <label for="local-quant">Memoria</label>
             <select id="local-quant">
-              <option value="4bit" selected>4-bit (consigliata, meno memoria)</option>
+              <option value="auto" selected>Automatica (consigliata): sceglie da sola come farlo entrare nelle GPU</option>
+              <option value="4bit">4-bit (meno memoria, un po' meno preciso)</option>
               <option value="8bit">8-bit</option>
-              <option value="">Nessuna (serve più VRAM)</option>
+              <option value="none">Nessuna compressione (serve più memoria)</option>
             </select>
-            <p class="hint">Richiede almeno un nodo GPU attivo nel pool (Kaggle/Colab). Se non ce ne sono, il job resta in coda.</p>
+            <p class="hint">Il modello gira su <b>Kaggle</b> (2 GPU T4, circa 30 GB in tutto) e non sul tuo computer: serve l'account Kaggle collegato. La <b>prima volta</b> scarica il modello (alcuni minuti); poi la risposta arriva qui. Se il modello è troppo grande anche compresso, te lo dico con i numeri. I modelli che chiedono una licenza (es. Llama) non funzionano senza un accesso Hugging Face.</p>
           </div>
           <!-- advanced -->
           <div id="form-advanced" class="hide">
@@ -1283,8 +1290,21 @@ function repoStatus(txt, cls, spin) {
   el.className = 'small ' + (cls === 'bad' ? 'err' : 'muted');
   el.innerHTML = (spin ? '<span class="spin"></span>' : '') + escapeHtml(txt);
 }
+/* «https://huggingface.co/autore/modello» (o solo «autore/modello») -> «autore/modello» */
+function hfModelName(v) {
+  v = (v || '').trim().replace(/^(https?:\/\/)?(www\.)?huggingface\.co\//i, '').replace(/[?#].*$/, '').replace(/\/(tree|blob|resolve)\/.*$/, '').replace(/\/+$/, '');
+  return v;
+}
 async function analyzeRepo() {
   const url = $('#repo-url').value.trim();
+  if (/^(https?:\/\/)?(www\.)?huggingface\.co\/(?!datasets\/|spaces\/)[^\/]+\/[^\/?#]+/i.test(url)) {   // link a un modello: si passa da solo alla modalità «Modello AI grande»
+    $('#local-model').value = hfModelName(url);
+    $('#choices .choice[data-mode="local"]').click();
+    $('#repo-url').value = '';
+    setStep(2);
+    toast('È un modello di Hugging Face: scrivi la richiesta e avvia.', 4500);
+    return;
+  }
   if (!url) { toast('Incolla il link del progetto GitHub.'); $('#repo-url').focus(); return; }
   const b = $('#btn-analyze'); b.disabled = true;
   $('#repo-plan').classList.add('hide'); repoCtx = null;
@@ -1369,7 +1389,7 @@ $$('#choices .choice').forEach(btn => {
     $$('#choices .choice').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     mode = btn.dataset.mode;
-    if (mode === 'repo' || mode === '3d') loadGpu();
+    if (mode === 'repo' || mode === '3d' || mode === 'local') loadGpu();
   };
   btn.ondblclick = () => setStep(2);
 });
@@ -1457,19 +1477,16 @@ function buildSummary() {
       <b>Sorgente:</b> ${$('#d3-kind').value === 'video' ? 'video' : 'ZIP di foto'}<br>
       <b>${d3Drop && d3Drop.get() ? 'File' : 'Link'}:</b> <span class="muted">${escapeHtml(d3Drop && d3Drop.get() ? '📎 ' + d3Drop.get().name : $('#d3-url').value.trim().slice(0, 120))}</span>`;
   } else if (mode === 'local') {
-    s.innerHTML = `<b>Tipo:</b> Modello su GPU del pool<br>
-      <b>Modello:</b> ${escapeHtml($('#local-model').value)}<br>
-      <b>Quantizzazione:</b> ${escapeHtml($('#local-quant').value || 'nessuna')}`;
+    s.innerHTML = `<b>Tipo:</b> Modello AI grande (su Kaggle, 2 GPU)<br>
+      <b>Modello:</b> ${escapeHtml(hfModelName($('#local-model').value))}<br>
+      <b>Memoria:</b> ${escapeHtml({ auto: 'automatica', '4bit': '4-bit', '8bit': '8-bit', none: 'nessuna compressione' }[$('#local-quant').value] || $('#local-quant').value)}`;
   } else {
     s.innerHTML = `<b>Tipo:</b> Esperto · adapter <code>${escapeHtml($('#adv-adapter').value)}</code><br>
       <span class="muted">Verrà inviato il JSON che hai compilato.</span>`;
   }
-  if (mode === '3d' && !(gpu && gpu.kaggle && gpu.kaggle.connected)) {
+  if ((mode === '3d' || mode === 'local') && !(gpu && gpu.kaggle && gpu.kaggle.connected)) {
     s.innerHTML += `<br><br><span style="color:var(--warn)">⚠ Non hai ancora collegato Kaggle: senza, il lavoro non può partire.</span> <a href="#" id="lnk-kg3">Collega Kaggle</a>`;
     const l3 = $('#lnk-kg3'); if (l3) l3.onclick = ev => { ev.preventDefault(); openAccounts(true); };
-  }
-  if (mode === 'local' && lastStatus && !hasGpuNode()) {
-    s.innerHTML += `<br><br><span style="color:var(--warn)">⚠ Nessun nodo GPU collegato al pool: il lavoro resterà «in coda» finché non ne colleghi uno (vedi la guida, sezione Kaggle).</span>`;
   }
   if (mode !== 'local' && mode !== 'advanced' && mode !== '3d' && settings && !settings.ready) {
     s.innerHTML += `<br><br><span style="color:var(--warn)">⚠ Nessun account collegato: il lavoro fallirà finché non inserisci una chiave in «Account e chiavi».</span>`;
@@ -1546,15 +1563,10 @@ function buildPayload() {
       adapter: 'universal_model',
       items: [{ id: '1', prompt: $('#local-text').value.trim() }],
       params: {
-        runtime: 'hf_transformers',
-        model_ref: $('#local-model').value.trim(),
-        title: 'GPU: ' + $('#local-model').value.trim(),
-        options: {
-          quant: quant || undefined,
-          batch_size: 1,
-          max_tokens: 512,
-          temperature: 0.3
-        }
+        runtime: 'kaggle',
+        model_ref: hfModelName($('#local-model').value),
+        title: 'LLM: ' + hfModelName($('#local-model').value).split('/').pop(),
+        options: { quant: quant || 'auto', max_tokens: 600, temperature: 0.3 }
       }
     };
   }

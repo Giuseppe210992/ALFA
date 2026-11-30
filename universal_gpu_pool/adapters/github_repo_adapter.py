@@ -213,6 +213,13 @@ class GitHubRepoAdapter(BaseAdapter):
             text = (f"✓ Completato in {int(outcome['seconds'] // 60)} min {int(outcome['seconds'] % 60)} s. "
                     + (f"{len(produced)} file prodotti: scaricali qui sotto." if produced else
                        "Il programma è finito ma non ha prodotto file: guarda run.log."))
+        if outcome["ok"]:
+            try:                                   # convenzione: outputs/RISPOSTA.txt = testo da mostrare nell'app (es. risposta di un LLM)
+                ans = (out / "outputs" / "RISPOSTA.txt").read_text(encoding="utf-8", errors="replace").strip()
+                if ans:
+                    text = ans[:20000]
+            except OSError:
+                pass
         rec = {"id": cfg.get("title", "programma"), "ok": outcome["ok"], "seconds": outcome["seconds"], "files": names}
         rec["text" if outcome["ok"] else "error"] = text
         with open(out / "results.jsonl", "w", encoding="utf-8") as f:
