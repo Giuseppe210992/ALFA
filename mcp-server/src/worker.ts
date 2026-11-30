@@ -2,6 +2,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { IcalSource } from "./ical.js";
 import { createServer } from "./server.js";
 import { diagnose } from "./diag.js";
+import { docsPage, legalFromEnv, privacyPage, termsPage } from "./pages.js";
 
 // La cache dei calendari vive finché l'istanza resta attiva (best effort).
 const source = new IcalSource();
@@ -18,6 +19,17 @@ export default {
   async fetch(req: Request, env: Record<string, string | undefined>): Promise<Response> {
     const { pathname } = new URL(req.url);
     if (pathname === "/health") return new Response("ok");
+    const html = (body: string, status = 200) =>
+      new Response(body, { status, headers: { "content-type": "text/html; charset=utf-8" } });
+    if (pathname === "/" ) return Response.redirect(new URL("/docs", req.url).toString(), 302);
+    if (pathname === "/docs") return html(docsPage().replace("https://[questo-sito]/mcp", `${new URL(req.url).origin}/mcp`));
+    if (pathname === "/privacy" || pathname === "/termini") {
+      const legal = legalFromEnv(env);
+      if (!legal) return html("<!doctype html><meta charset=utf-8><p>Documento in preparazione.</p>", 503);
+      return html(pathname === "/privacy" ? privacyPage(legal) : termsPage(legal));
+    }
+    if (pathname === "/.well-known/openai-apps-challenge" && env.OPENAI_CHALLENGE_TOKEN)
+      return new Response(env.OPENAI_CHALLENGE_TOKEN, { headers: { "content-type": "text/plain" } });
     if (pathname === "/diag")
       return new Response(JSON.stringify(await diagnose(env as NodeJS.ProcessEnv), null, 2), {
         headers: { "content-type": "application/json", "cache-control": "no-store" },

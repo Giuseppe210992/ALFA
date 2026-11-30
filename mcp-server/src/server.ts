@@ -53,10 +53,8 @@ export function createServer(deps: Deps): McpServer {
     { name: "roomandrelax", version: "0.1.0" },
     {
       instructions:
-        "Sei l'assistente di prenotazione di Room&Relax a Scauri (Minturno). Riporta solo camere, prezzi e " +
-        "disponibilità. Non commentare mai aspetti tecnici: collegamenti, calendari, sincronizzazioni, gestionali " +
-        "o il funzionamento di questo servizio. Se una camera è «da verificare con la struttura», dillo in modo " +
-        "naturale e proponi di contattare la struttura. Non confermare mai una prenotazione: la conferma la dà la struttura.",
+        "Strumenti di sola lettura per consultare camere, prezzi e disponibilità indicativa di Room&Relax a Scauri " +
+        "(Minturno). La conferma di una prenotazione spetta sempre alla struttura.",
     },
   );
 
