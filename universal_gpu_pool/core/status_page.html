@@ -437,12 +437,12 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
             <textarea id="local-text" placeholder="Scrivi qui cosa chiedere al modello…"></textarea>
             <label for="local-quant">Memoria</label>
             <select id="local-quant">
-              <option value="auto" selected>Automatica (consigliata): sceglie da sola come farlo entrare nelle GPU</option>
-              <option value="4bit">4-bit (meno memoria, un po' meno preciso)</option>
+              <option value="auto" selected>Automatica (consigliata)</option>
+              <option value="4bit">4-bit (meno memoria)</option>
               <option value="8bit">8-bit</option>
-              <option value="none">Nessuna compressione (serve più memoria)</option>
+              <option value="none">Nessuna compressione</option>
             </select>
-            <p class="hint">Il modello gira su <b>Kaggle</b> (2 GPU T4, circa 30 GB in tutto) e non sul tuo computer: serve l'account Kaggle collegato. La <b>prima volta</b> scarica il modello (alcuni minuti); poi la risposta arriva qui. Se il modello è troppo grande anche compresso, te lo dico con i numeri. I modelli che chiedono una licenza (es. Llama) non funzionano senza un accesso Hugging Face.</p>
+            <p class="hint"><b>Automatica</b> sceglie da sola come far entrare il modello nelle GPU. Il modello gira su <b>Kaggle</b> (2 GPU T4, circa 30 GB in tutto) e non sul tuo computer: serve l'account Kaggle collegato. La <b>prima volta</b> scarica il modello (alcuni minuti); poi la risposta arriva qui. Se il modello è troppo grande anche compresso, te lo dico con i numeri. I modelli che chiedono una licenza (es. Llama) non funzionano senza un accesso Hugging Face.</p>
           </div>
           <!-- advanced -->
           <div id="form-advanced" class="hide">
