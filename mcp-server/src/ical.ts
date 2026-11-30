@@ -66,7 +66,9 @@ export class IcalSource {
   private cache = new Map<string, CacheEntry>();
 
   constructor(
-    private readonly fetchFn: FetchLike = fetch as unknown as FetchLike,
+    // Chiusura esplicita: in Cloudflare Workers `fetch` non può essere richiamato come
+    // metodo di un oggetto ("Illegal invocation"), quindi non va salvato e invocato via this.
+    private readonly fetchFn: FetchLike = (url, init) => fetch(url, init),
     private readonly ttlMs = 10 * 60_000,
     /** Oltre questo limite, in caso di errore, i dati non sono più considerati affidabili. */
     private readonly staleLimitMs = 6 * 3_600_000,

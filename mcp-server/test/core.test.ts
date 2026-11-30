@@ -72,3 +72,19 @@ describe("disponibilità prudente", () => {
     expect(await unitStatus(unit, "2027-07-13", "2027-07-15", s, env)).toBe("unknown");
   });
 });
+
+describe("compatibilità Workers", () => {
+  it("il fetch predefinito non viene invocato con this = istanza (Illegal invocation)", async () => {
+    const original = globalThis.fetch;
+    globalThis.fetch = function (this: unknown) {
+      if (this !== undefined && this !== globalThis) throw new TypeError("Illegal invocation");
+      return Promise.resolve({ ok: true, status: 200, text: async () => ICS } as Response);
+    } as typeof fetch;
+    try {
+      const s = new IcalSource();
+      expect(await unitStatus(unit, "2027-07-11", "2027-07-12", s, env)).toBe("busy");
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});
