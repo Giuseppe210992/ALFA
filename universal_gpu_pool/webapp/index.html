@@ -74,6 +74,29 @@ input[type=text],input[type=password],input[type=number],input[type=url],textare
 }
 input:focus,textarea:focus,select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 3px rgba(91,140,255,.2)}
 textarea{min-height:110px;resize:vertical}
+/* schede e chat */
+.tabs{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}
+.tab{padding:10px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-weight:600}
+.tab.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.chat{display:flex;flex-direction:column;padding:12px}
+.chat-top{margin-bottom:8px}
+.chat-top select{width:auto;max-width:48vw;padding:8px 10px;font-size:.85rem}
+.chat-log{min-height:46vh;max-height:calc(100vh - 340px);overflow-y:auto;padding:6px 2px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.msg{max-width:92%;padding:10px 14px;border-radius:16px;line-height:1.5;word-break:break-word;font-size:.97rem}
+.msg.user{align-self:flex-end;background:var(--acc2);color:#fff;border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--card2);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg pre{background:#0b0f19;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-x:auto;margin:8px 0;font-size:.85rem}
+.msg code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.88em}
+.msg-note{font-size:.75rem;color:var(--mut);margin-top:6px}
+.msg-err{font-size:.85rem;color:var(--bad);margin-top:6px}
+.dots i{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:var(--mut);animation:blink 1.2s infinite both}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.chat-empty{margin:auto;text-align:center;color:var(--mut);padding:18px 8px}
+.chat-empty .sug{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+.chat-form{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
+.chat-form textarea{min-height:48px;max-height:160px;resize:none;flex:1}
+.chat-form .btn{padding:13px 18px}
 .hint{font-size:.75rem;color:var(--mut);margin-top:4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:12px;font-weight:600;background:var(--acc);color:#fff}
 .btn:hover{background:var(--acc2)}
@@ -298,6 +321,31 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
       </div>
     </div>
 
+    <nav class="tabs" id="tabs" aria-label="Sezioni">
+      <button type="button" class="tab on" data-tab="chat">💬 Chat</button>
+      <button type="button" class="tab" data-tab="tools">🧰 Strumenti</button>
+    </nav>
+
+    <!-- CHAT -->
+    <section id="tab-chat" class="card chat">
+      <div class="row space chat-top">
+        <select id="chat-engine" aria-label="Modello">
+          <option value="free">⚡ Veloce (servizi gratuiti)</option>
+        </select>
+        <div class="row" style="gap:6px">
+          <select id="chat-hist" class="hide" aria-label="Chat precedenti"></select>
+          <button type="button" class="btn ghost sm" id="chat-new">＋ Nuova</button>
+          <button type="button" class="btn ghost sm hide" id="chat-del" title="Cancella questa chat">🗑</button>
+        </div>
+      </div>
+      <div class="chat-log" id="chat-log" aria-live="polite"></div>
+      <form class="chat-form" id="chat-form">
+        <textarea id="chat-input" rows="1" placeholder="Scrivi un messaggio…" aria-label="Messaggio"></textarea>
+        <button type="submit" class="btn" id="chat-send">Invia</button>
+      </form>
+    </section>
+
+    <div id="tab-tools" class="hide">
     <div class="grid two">
       <!-- LEFT: create job -->
       <div class="card">
@@ -522,6 +570,7 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
       <div id="results" class="empty">I risultati compaiono qui appena il lavoro è completato.</div>
     </div>
   </div>
+  </div><!-- /tab-tools -->
 </div>
 
 <div id="cam-modal" class="cam hide" role="dialog" aria-modal="true" aria-label="Fotocamera">
@@ -1205,6 +1254,136 @@ async function openPhone(open) {
     catch { $('#phone-link').select(); toast('Selezionato: copialo a mano'); }
   };
 }
+/* ---------------- Schede ---------------- */
+function showTab(t) {
+  if (!['chat', 'tools'].includes(t)) t = 'chat';
+  ['chat', 'tools'].forEach(n => { const el = $('#tab-' + n); if (el) el.classList.toggle('hide', n !== t); });
+  $$('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  store('pool_tab', t);
+  if (t === 'chat') { const lg = $('#chat-log'); if (lg) lg.scrollTop = lg.scrollHeight; }
+}
+$$('#tabs .tab').forEach(b => { b.onclick = () => showTab(b.dataset.tab); });
+
+/* ---------------- Chat con memoria e risposta a flusso ---------------- */
+const CHATS_KEY = 'pool_chats';
+let chats = [], chatCur = null, chatBusy = null;
+const SUGGESTIONS = ['Spiegami come funziona una GPU, in parole semplici', 'Scrivi un\'email gentile per rimandare un appuntamento', 'Dammi 3 idee per una cena veloce', 'Riassumi questo testo: '];
+function lget(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function loadChats() {
+  try { chats = JSON.parse(lget(CHATS_KEY) || '[]'); } catch (e) { chats = []; }
+  if (!Array.isArray(chats)) chats = [];
+  chats = chats.filter(c => c && Array.isArray(c.messages));
+  chatCur = chats[0] || null;
+}
+function saveChats() { store(CHATS_KEY, JSON.stringify(chats.slice(0, 30))); }
+function renderMd(t) {
+  return String(t).split('```').map((p, i) => {
+    if (i % 2 === 1) return '<pre><code>' + escapeHtml(p.replace(/^[^\n]*\n/, '').replace(/\n$/, '')) + '</code></pre>';
+    return escapeHtml(p).replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
+  }).join('');
+}
+function renderHist() {
+  const sel = $('#chat-hist');
+  sel.classList.toggle('hide', chats.length < 2);
+  sel.innerHTML = chats.map(c => `<option value="${escapeHtml(c.id)}"${chatCur && c.id === chatCur.id ? ' selected' : ''}>${escapeHtml((c.title || 'Chat').slice(0, 34))}</option>`).join('');
+  $('#chat-del').classList.toggle('hide', !chatCur || !chatCur.messages.length);
+}
+function renderChat() {
+  const log = $('#chat-log');
+  const msgs = chatCur ? chatCur.messages : [];
+  if (!msgs.length) {
+    log.innerHTML = `<div class="chat-empty"><div style="font-size:2rem">💬</div><b>Chiedimi quello che vuoi</b><div class="small" style="margin-top:4px">Ricordo tutta la conversazione. Risposte veloci, gratis.</div><div class="sug">${SUGGESTIONS.map((s, i) => `<button type="button" class="btn ghost sm" data-s="${i}">${escapeHtml(s.replace(/: $/, '…'))}</button>`).join('')}</div></div>`;
+    log.querySelectorAll('[data-s]').forEach(b => { b.onclick = () => { const i = $('#chat-input'); i.value = SUGGESTIONS[+b.dataset.s]; i.focus(); autoGrow(); }; });
+    return;
+  }
+  log.innerHTML = '';
+  msgs.forEach((m, idx) => {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (m.role === 'user' ? 'user' : 'bot');
+    if (m.role === 'user') { d.textContent = m.content; }
+    else {
+      const live = chatBusy && idx === msgs.length - 1;
+      d.innerHTML = (m.content ? renderMd(m.content) : (live ? '<span class="dots"><i></i><i></i><i></i></span>' : '')) +
+        (m.error ? `<div class="msg-err">${escapeHtml(m.error)}${/chiave|account/i.test(m.error) ? ' <a href="#" data-acc="1">Collega un account</a>' : ''}</div>` : '') +
+        (m.content && !live ? '<div class="msg-note"><a href="#" data-copy="' + idx + '">Copia</a></div>' : '');
+    }
+    log.appendChild(d);
+  });
+  log.querySelectorAll('[data-acc]').forEach(a => { a.onclick = ev => { ev.preventDefault(); openAccounts(true); }; });
+  log.querySelectorAll('[data-copy]').forEach(a => { a.onclick = async ev => { ev.preventDefault(); try { await navigator.clipboard.writeText(chatCur.messages[+a.dataset.copy].content); toast('Copiato'); } catch (e) { toast('Non riesco a copiare: seleziona il testo a mano'); } }; });
+  log.scrollTop = log.scrollHeight;
+}
+function paintLast() {
+  const log = $('#chat-log'), last = log.lastElementChild, m = chatCur.messages[chatCur.messages.length - 1];
+  if (last && m) { last.innerHTML = renderMd(m.content); log.scrollTop = log.scrollHeight; }
+}
+function setChatBusy(b) {
+  const send = $('#chat-send');
+  send.textContent = b ? '■ Ferma' : 'Invia';
+  send.type = b ? 'button' : 'submit';
+  send.onclick = b ? () => { if (chatBusy) chatBusy.abort(); } : null;
+}
+function autoGrow() { const t = $('#chat-input'); t.style.height = 'auto'; t.style.height = Math.min(160, t.scrollHeight) + 'px'; }
+function newChat() {
+  if (chatBusy) return;
+  if (chatCur && !chatCur.messages.length) { $('#chat-input').focus(); return; }
+  chatCur = { id: Date.now().toString(36), title: 'Nuova chat', messages: [] };
+  chats.unshift(chatCur);
+  renderHist(); renderChat(); $('#chat-input').focus();
+}
+async function chatSend() {
+  const box = $('#chat-input'), text = box.value.trim();
+  if (!text || chatBusy) return;
+  if (!chatCur) { chatCur = { id: Date.now().toString(36), title: 'Nuova chat', messages: [] }; chats.unshift(chatCur); }
+  chatCur.messages.push({ role: 'user', content: text });
+  if (chatCur.messages.filter(m => m.role === 'user').length === 1) chatCur.title = text.slice(0, 40);
+  box.value = ''; autoGrow();
+  const bubble = { role: 'assistant', content: '' };
+  chatCur.messages.push(bubble);
+  const ac = new AbortController(); chatBusy = ac;
+  setChatBusy(true); renderChat(); renderHist();
+  try {
+    const history = chatCur.messages.slice(0, -1).filter(m => m.content && m.content.trim()).map(m => ({ role: m.role, content: m.content }));
+    const r = await fetch('/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pool-Token': tok },
+      body: JSON.stringify({ messages: history, engine: $('#chat-engine').value }), signal: ac.signal });
+    if (!r.ok) { let j = {}; try { j = await r.json(); } catch (e) {} throw new Error(j.error || ('errore ' + r.status)); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        let o; try { o = JSON.parse(line); } catch (e) { continue; }
+        if (o.t) { bubble.content += o.t; paintLast(); }
+        if (o.error) bubble.error = o.error;
+        if (o.done) bubble.provider = o.provider;
+      }
+    }
+  } catch (e) { if (e.name !== 'AbortError') bubble.error = e.message === 'Failed to fetch' ? 'Il collegamento si è interrotto. Riprova.' : e.message; }
+  finally {
+    chatBusy = null; setChatBusy(false);
+    if (!bubble.content && !bubble.error) bubble.error = 'Nessuna risposta: riprova.';
+    saveChats(); renderChat(); renderHist();
+  }
+}
+$('#chat-form').addEventListener('submit', ev => { ev.preventDefault(); chatSend(); });
+$('#chat-input').addEventListener('input', autoGrow);
+$('#chat-input').addEventListener('keydown', ev => {
+  const touch = window.matchMedia && matchMedia('(pointer:coarse)').matches;
+  if (ev.key === 'Enter' && !ev.shiftKey && !touch) { ev.preventDefault(); chatSend(); }
+});
+$('#chat-new').onclick = newChat;
+$('#chat-hist').onchange = ev => { if (chatBusy) return; chatCur = chats.find(c => c.id === ev.target.value) || chatCur; renderHist(); renderChat(); };
+$('#chat-del').onclick = () => {
+  if (chatBusy || !chatCur) return;
+  chats = chats.filter(c => c !== chatCur); chatCur = chats[0] || null; saveChats(); renderHist(); renderChat();
+};
+loadChats(); renderHist(); renderChat(); showTab(lget('pool_tab') || 'chat');
+
 /* ---------------- App installabile (icona Home) ---------------- */
 let installEvt = null;
 const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;

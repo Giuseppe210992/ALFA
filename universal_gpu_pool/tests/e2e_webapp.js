@@ -112,6 +112,24 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
     await page.waitForTimeout(300);
     assert(await page.locator('#onboard').isHidden(), 'avviso «collega un account» sparito');
 
+    // Chat con memoria: è la schermata di partenza; la risposta arriva a pezzi e la conversazione si ricorda
+    assert(await page.locator('#tab-chat').isVisible() && await page.locator('#tab-tools').isHidden(), 'Chat: è la schermata di partenza');
+    await page.fill('#chat-input', 'ciao chat');
+    await page.click('#chat-send');
+    await page.waitForFunction(() => /OK: ciao chat fine/.test(document.querySelector('#chat-log').textContent), null, { timeout: 15000 });
+    await page.fill('#chat-input', 'seconda domanda');
+    await page.click('#chat-send');
+    await page.waitForFunction(() => /OK: seconda domanda fine/.test(document.querySelector('#chat-log').textContent), null, { timeout: 15000 });
+    assert(await page.locator('#chat-log .msg.user').count() === 2 && await page.locator('#chat-log .msg.bot').count() === 2, 'Chat: due domande e due risposte nella stessa conversazione');
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pool_chats'))[0].messages.length);
+    assert(saved === 4, 'Chat: la conversazione resta nel browser (' + saved + ' messaggi)');
+    await page.click('#chat-new');
+    assert(await page.locator('#chat-log .chat-empty').isVisible(), 'Chat: «Nuova» riparte da una chat vuota');
+    assert(await page.locator('#chat-hist option').count() === 2, 'Chat: la chat precedente è nell\'elenco');
+    await page.screenshot({ path: path.join(shots, '2b_chat.png'), fullPage: true });
+    await page.click('#tabs [data-tab=tools]');
+    assert(await page.locator('#tab-tools').isVisible(), 'Strumenti: scheda raggiungibile');
+
     // 5. domanda
     await page.click('[data-mode=chat]');
     await page.click('#btn-next1');
@@ -219,6 +237,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
 
     // senza fotocamera nel browser (indirizzo non sicuro): spiegazione + si usa l'app Fotocamera del telefono
     const ctxN = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctxN.addInitScript(() => { try { localStorage.setItem('pool_tab', 'tools'); } catch (e) {} });
     await ctxN.addInitScript(() => { Object.defineProperty(navigator, 'mediaDevices', { value: undefined }); });
     const pn = await ctxN.newPage();
     await pn.goto(loginUrl);
@@ -360,6 +379,7 @@ Worker('${baseUrl}', cfg['token'], open_store(cfg), name='gpu-e2e', poll=0.3, hb
     pub = await startPub();
     const pubUrl = `http://127.0.0.1:${cport}`;
     const ctx2 = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx2.addInitScript(() => { try { localStorage.setItem('pool_tab', 'tools'); } catch (e) {} });
     const ph = await ctx2.newPage();
     await ph.goto(pubUrl + '/');
     await ph.waitForSelector('#view-app:not(.hide)', { timeout: 15000 });
@@ -378,6 +398,7 @@ Worker('${baseUrl}', cfg['token'], open_store(cfg), name='gpu-e2e', poll=0.3, hb
     await ph.waitForFunction(() => { const e = document.querySelector('#kg-status'); return e && e.textContent.includes('Collegato'); }, null, { timeout: 20000 });
     assert(true, 'Cloud: dopo il riavvio del server il telefono ha riattivato l\'istanza e ricollegato Kaggle da solo');
     const ctx3 = await browser.newContext();
+    await ctx3.addInitScript(() => { try { localStorage.setItem('pool_tab', 'tools'); } catch (e) {} });
     const other = await ctx3.newPage();
     await other.goto(pubUrl + '/');
     await other.waitForSelector('#view-login:not(.hide)', { timeout: 15000 });

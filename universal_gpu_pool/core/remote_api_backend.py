@@ -152,6 +152,39 @@ class _ProviderState:
         self.last_ok = 0.0
 
 
+class _ThinkFilter:
+    """Toglie dal flusso di testo i blocchi <think>…</think> (ragionamento interno di alcuni modelli), anche se i tag arrivano spezzati."""
+
+    def __init__(self):
+        self.buf, self.inside = "", False
+
+    def feed(self, s):
+        self.buf += s
+        out = ""
+        while True:
+            if self.inside:
+                i = self.buf.find("</think>")
+                if i < 0:
+                    self.buf = self.buf[-8:]
+                    return out
+                self.buf, self.inside = self.buf[i + 8:], False
+            else:
+                i = self.buf.find("<think>")
+                if i >= 0:
+                    out += self.buf[:i]
+                    self.buf, self.inside = self.buf[i + 7:], True
+                    continue
+                keep = 6                                   # un «<think» incompleto potrebbe completarsi nel pezzo dopo
+                out += self.buf[:-keep] if len(self.buf) > keep else ""
+                self.buf = self.buf[-keep:] if len(self.buf) > keep else self.buf
+                return out
+
+    def flush(self):
+        out = "" if self.inside else self.buf
+        self.buf = ""
+        return out.lstrip("\n") if out and out.strip() == "" else out
+
+
 class NoProviderError(RuntimeError):
     """Nessun provider utilizzabile (nessuna chiave, tutti disabilitati o quote esaurite)."""
 
@@ -234,6 +267,32 @@ class RemoteAPIBackend:
             st.streak, st.last_error, st.last_ok = 0, "", time.time()
 
     # ---------- chiamata HTTP ----------
+    def _http_error(self, p: Provider, e) -> str:
+        """Registra l'errore HTTP di un provider (pausa, disattivazione…) e ritorna il messaggio da mostrare."""
+        text = e.read().decode(errors="ignore")[:300]
+        st = self._state[p.name]
+        msg = f"{p.name}: HTTP {e.code} {text}".strip()
+        if e.code == 429:
+            retry = _parse_retry_after(e.headers.get("Retry-After"))
+            if retry is not None:
+                wait = retry + 1
+            elif _DAILY_RE.search(text):
+                wait = _secs_to_midnight_utc()
+            else:
+                wait = min(20 * (st.streak + 1), 300)
+            self._penalize(p, min(wait, 86400), error=msg)
+        elif e.code in (401, 403):
+            self._penalize(p, 0, disable=True, error=msg + " (chiave non valida?)")
+        elif e.code == 404:
+            self._penalize(p, 0, disable=True, error=msg + f" (modello '{p.model}' o URL errato?)")
+        elif e.code == 402:
+            self._penalize(p, _secs_to_midnight_utc(), error=msg + " (credito esaurito)")
+        elif e.code == 400:
+            self._penalize(p, 30, error=msg)
+        else:
+            self._penalize(p, min(30 * (st.streak + 1), 600), error=msg)
+        return msg
+
     def _call(self, p: Provider, messages, params):
         key = os.environ.get(p.key_env, "").strip()
         if not key:
@@ -250,29 +309,7 @@ class RemoteAPIBackend:
             with urllib.request.urlopen(req, timeout=self.request_timeout) as r:
                 data = json.loads(r.read())
         except urllib.error.HTTPError as e:
-            text = e.read().decode(errors="ignore")[:300]
-            st = self._state[p.name]
-            msg = f"{p.name}: HTTP {e.code} {text}".strip()
-            if e.code == 429:
-                retry = _parse_retry_after(e.headers.get("Retry-After"))
-                if retry is not None:
-                    wait = retry + 1
-                elif _DAILY_RE.search(text):
-                    wait = _secs_to_midnight_utc()
-                else:
-                    wait = min(20 * (st.streak + 1), 300)
-                self._penalize(p, min(wait, 86400), error=msg)
-            elif e.code in (401, 403):
-                self._penalize(p, 0, disable=True, error=msg + " (chiave non valida?)")
-            elif e.code == 404:
-                self._penalize(p, 0, disable=True, error=msg + f" (modello '{p.model}' o URL errato?)")
-            elif e.code == 402:
-                self._penalize(p, _secs_to_midnight_utc(), error=msg + " (credito esaurito)")
-            elif e.code == 400:
-                self._penalize(p, 30, error=msg)
-            else:
-                self._penalize(p, min(30 * (st.streak + 1), 600), error=msg)
-            raise RuntimeError(msg)
+            raise RuntimeError(self._http_error(p, e))
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
             msg = f"{p.name}: rete/risposta {e}"
             self._penalize(p, min(30 * (self._state[p.name].streak + 1), 600), error=msg)
@@ -343,6 +380,87 @@ class RemoteAPIBackend:
                     f"Ultimo errore: {last_err}")
             time.sleep(min(max(min(finite), 0.5), 30))
         raise TimeoutError(f"Timeout: nessun provider ha risposto. Ultimo errore: {last_err}")
+
+    # ---------- risposta a flusso (chat) ----------
+    def _call_stream(self, p: Provider, messages, params):
+        """Genera il testo a pezzi. Solleva RuntimeError se il provider fallisce (prima o durante)."""
+        key = os.environ.get(p.key_env, "").strip()
+        if not key:
+            self._penalize(p, 0, disable=True, error=f"manca {p.key_env}")
+            raise RuntimeError(f"{p.name}: manca {p.key_env}")
+        body = {"model": p.model, "messages": messages, "stream": True, **params}
+        req = urllib.request.Request(
+            p.base_url.rstrip("/") + "/chat/completions", data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", "User-Agent": "gpu-pool/1.0", "Accept": "text/event-stream",
+                     "Authorization": f"Bearer {key}", **(p.extra_headers or {})})
+        flt, got = _ThinkFilter(), False
+        try:
+            with urllib.request.urlopen(req, timeout=self.request_timeout) as r:
+                for raw in r:
+                    line = raw.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    payload = line[5:].strip()
+                    if payload == "[DONE]":
+                        break
+                    try:
+                        ch = json.loads(payload)["choices"][0]
+                        piece = (ch.get("delta") or ch.get("message") or {}).get("content") or ""
+                    except (ValueError, KeyError, IndexError, TypeError):
+                        continue
+                    piece = flt.feed(piece)
+                    if piece:
+                        got = True
+                        yield piece
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(self._http_error(p, e))
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
+            msg = f"{p.name}: rete/risposta {e}"
+            self._penalize(p, min(30 * (self._state[p.name].streak + 1), 600), error=msg)
+            raise RuntimeError(msg)
+        tail = flt.flush()
+        if tail:
+            got = True
+            yield tail
+        if not got:
+            msg = f"{p.name}: risposta vuota"
+            self._penalize(p, 15, error=msg)
+            raise RuntimeError(msg)
+        self._success(p)
+
+    def stream(self, messages, wait_s=20, **params):
+        """Come generate(), ma ritorna (testo, nome_provider) a pezzi man mano che arriva.
+        Se un provider fallisce prima di mandare testo si passa al successivo; se non ce n'è uno libero entro wait_s si rinuncia."""
+        params.setdefault("temperature", 0.5)
+        params.setdefault("max_tokens", 1500)
+        active = self.active_providers()
+        if not active:
+            raise NoProviderError(
+                "Nessuna chiave API configurata. Apri «Account e chiavi» e inserisci almeno una chiave "
+                "(es. Groq, Cerebras o Gemini: sono gratuite).")
+        deadline, last_err = time.time() + wait_s, None
+        while True:
+            waits = []
+            for p in active:
+                w = self._try_acquire(p)
+                if w > 0:
+                    waits.append(w)
+                    continue
+                started = False
+                try:
+                    for piece in self._call_stream(p, messages, params):
+                        started = True
+                        yield piece, p.name
+                    return
+                except RuntimeError as e:
+                    if started:
+                        raise
+                    last_err = e
+            finite = [w for w in self._waits(active) if w != float("inf")]
+            if not finite or min(finite) > deadline - time.time():
+                raise NoProviderError("I servizi gratuiti sono al limite o non rispondono: riprova tra poco. "
+                                      f"Ultimo errore: {last_err}")
+            time.sleep(min(max(min(finite), 0.5), 5))
 
     def _waits(self, providers):
         """Attese correnti senza consumare quota (per decidere se aspettare o arrendersi)."""

@@ -35,6 +35,16 @@ class NotFound(Exception):
     """Risorsa inesistente: diventa un 404."""
 
 
+class StreamResponse:
+    """Risposta a flusso (chat): il server manda ogni pezzo appena è pronto, senza aspettare la fine."""
+    def __init__(self, gen):
+        self.gen = gen
+
+
+DEFAULT_CHAT_SYSTEM = ("Sei un assistente gentile e preciso. Rispondi in italiano, in modo chiaro e conciso, "
+                       "a meno che l'utente scriva in un'altra lingua. Se non sai qualcosa, dillo invece di inventare.")
+
+
 class FileResponse:
     """Risposta binaria (file di un job): il server la invia a blocchi, senza caricarla in memoria."""
     def __init__(self, path, filename):
@@ -694,7 +704,49 @@ class Router:
             raise BadRequest(f"parametri mancanti: {', '.join(missing)}")
         return [q[n] for n in names]
 
+    def chat(self, body):
+        """Chat con memoria: riceve tutta la conversazione e risponde a flusso (una riga JSON per pezzo)."""
+        raw = body.get("messages")
+        if not isinstance(raw, list) or not raw:
+            raise BadRequest("manca la conversazione")
+        msgs = []
+        for m in raw[-80:]:
+            if not isinstance(m, dict) or m.get("role") not in ("user", "assistant"):
+                raise BadRequest("ogni messaggio deve avere ruolo «user» o «assistant»")
+            msgs.append({"role": m["role"], "content": str(m.get("content") or "")})
+        if msgs[-1]["role"] != "user" or not msgs[-1]["content"].strip():
+            raise BadRequest("scrivi un messaggio")
+        while len(msgs) > 1 and sum(len(m["content"]) for m in msgs) > 120000:      # conversazione troppo lunga: si dimentica l'inizio
+            msgs.pop(0)
+        full = [{"role": "system", "content": str(body.get("system") or DEFAULT_CHAT_SYSTEM)[:4000]}] + msgs
+        engine = str(body.get("engine") or "free")
+        try:
+            max_tokens = max(64, min(4000, int(body.get("max_tokens") or 1500)))
+            temperature = max(0.0, min(1.5, float(body.get("temperature", 0.5))))
+        except (TypeError, ValueError):
+            raise BadRequest("parametri non validi")
+
+        def line(obj):
+            return (json.dumps(obj, ensure_ascii=False) + "\n").encode("utf-8")
+
+        def gen():
+            from core.remote_api_backend import NoProviderError, get_shared_backend
+            prov = None
+            try:
+                if engine != "free":
+                    raise BadRequest("motore sconosciuto")
+                for piece, prov in get_shared_backend().stream(full, max_tokens=max_tokens, temperature=temperature):
+                    yield line({"t": piece})
+                yield line({"done": True, "provider": prov})
+            except (NoProviderError, BadRequest) as e:
+                yield line({"error": str(e)})
+            except Exception as e:
+                yield line({"error": f"{type(e).__name__}: {e}"})
+        return 200, StreamResponse(gen())
+
     def handle(self, method, path, q, body):
+        if (method, path) == ("POST", "/chat"):
+            return self.chat(body)
         if (method, path) == ("GET", "/status"):
             return 200, self.status_all()
         if (method, path) == ("GET", "/health"):
@@ -954,7 +1006,23 @@ def make_server(router, host, port):
                 code, obj = 500, {"error": f"{type(e).__name__}: {e}"}
             if isinstance(obj, FileResponse):
                 return self._send_file(obj)
+            if isinstance(obj, StreamResponse):
+                return self._send_stream(obj)
             self._send(code, obj)
+
+        def _send_stream(self, sr):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Accel-Buffering", "no")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            try:
+                for chunk in sr.gen:
+                    self.wfile.write(chunk)
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionError, OSError):          # l'utente ha chiuso la pagina o premuto «Ferma»
+                sr.gen.close()
 
         def _send_file(self, fr):
             size = os.path.getsize(fr.path)

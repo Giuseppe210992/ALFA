@@ -187,6 +187,66 @@ class SystemTest(unittest.TestCase):
         code, r = self.call("POST", "/settings/test", {"name": "groq"})
         self.assertFalse(r["ok"]); self.assertIn("chiave mancante", r["error"])
 
+    # ---------- chat con memoria e risposta a flusso ----------
+    def chat(self, msgs, token=TOKEN, **extra):
+        data = json.dumps({"messages": msgs, **extra}).encode()
+        req = urllib.request.Request(self.base + "/chat", method="POST", data=data,
+                                     headers={"X-Pool-Token": token or "", "Content-Type": "application/json"})
+        try:
+            with OPENER.open(req, timeout=30) as r:
+                self.assertIn("ndjson", r.headers.get("Content-Type", ""))
+                return r.status, [json.loads(l) for l in r.read().decode().splitlines() if l.strip()]
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def test_055_chat_streams_and_remembers(self):
+        self.connect_account("good")
+        hist = [{"role": "user", "content": "ciao"}, {"role": "assistant", "content": "ciao a te"},
+                {"role": "user", "content": "come va?"}]
+        code, lines = self.chat(hist)
+        self.assertEqual(code, 200, lines)
+        pieces = [l["t"] for l in lines if "t" in l]
+        self.assertGreaterEqual(len(pieces), 2, "la risposta deve arrivare a pezzi")
+        self.assertEqual("".join(pieces), "OK: come va? fine")
+        self.assertEqual(lines[-1], {"done": True, "provider": "custom"})
+        sent = self.fake.calls[-1]["body"]
+        self.assertTrue(sent["stream"]); self.assertEqual(sent["messages"][0]["role"], "system")
+        self.assertEqual([m["content"] for m in sent["messages"][1:]], ["ciao", "ciao a te", "come va?"], "tutta la conversazione va al modello")
+
+    def test_056_chat_hides_reasoning_tags(self):
+        self.connect_account("think")
+        code, lines = self.chat([{"role": "user", "content": "x"}])
+        self.assertEqual("".join(l["t"] for l in lines if "t" in l), "Risposta")
+        self.connect_account("good")
+
+    def test_057_chat_errors_are_friendly(self):
+        self.assertEqual(self.chat([], token=TOKEN)[0], 400)
+        self.assertEqual(self.chat([{"role": "assistant", "content": "x"}])[0], 400)
+        self.assertEqual(self.chat([{"role": "user", "content": "  "}])[0], 400)
+        self.assertEqual(self.chat([{"role": "system", "content": "x"}])[0], 400, "il «system» non lo decide la pagina nei messaggi")
+        self.assertEqual(self.chat([{"role": "user", "content": "x"}], token="sbagliato")[0], 401)
+        self.assertEqual(self.chat([{"role": "user", "content": "x"}], engine="boh")[1][-1].get("error"), "motore sconosciuto")
+        self.connect_account("bad")
+        code, lines = self.chat([{"role": "user", "content": "x"}])
+        self.assertEqual(code, 200); self.assertIn("error", lines[-1]); self.assertIn("riprova", lines[-1]["error"])
+        self.connect_account("good")
+
+    def test_058_chat_waits_out_a_rate_limit(self):
+        self.fake._rate_seen = 0
+        self.connect_account("rate")
+        code, lines = self.chat([{"role": "user", "content": "x"}])
+        self.assertEqual("".join(l["t"] for l in lines if "t" in l), "OK: x")
+        self.connect_account("good")
+
+    def test_059_chat_long_history_is_trimmed(self):
+        self.connect_account("good")
+        big = [{"role": "user" if i % 2 == 0 else "assistant", "content": "z" * 30000} for i in range(9)] + [{"role": "user", "content": "fine"}]
+        code, lines = self.chat(big)
+        self.assertEqual(code, 200)
+        sent = self.fake.calls[-1]["body"]["messages"]
+        self.assertLessEqual(sum(len(m["content"]) for m in sent), 120000 + 500)
+        self.assertEqual(sent[-1]["content"], "fine")
+
     def test_05_chat_job(self):
         code, r = self.call("POST", "/jobs/plan", {"adapter": "universal_model",
                                                    "items": [{"id": "1", "prompt": "Ciao pool"}],

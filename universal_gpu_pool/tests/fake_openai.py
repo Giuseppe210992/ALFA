@@ -43,6 +43,32 @@ class FakeOpenAI:
                 self.end_headers()
                 self.wfile.write(data)
 
+            def _stream(self, key, prompt):
+                """Risposta a flusso (SSE) come i servizi veri: 'good' a parole, 'think' con ragionamento, 'half' cade a metà."""
+                if key == "bad":
+                    return self._send(401, {"error": {"message": "Invalid API key"}})
+                if key == "err500":
+                    return self._send(500, {"error": "boom"})
+                if key == "rate":
+                    with fake._lock:
+                        fake._rate_seen += 1
+                        limited = fake._rate_seen <= fake.rate_n
+                    if limited:
+                        return self._send(429, {"error": {"message": "slow down"}}, {"Retry-After": "1"})
+                pieces = {"good": ["OK: ", prompt, " fine"], "think": ["<thi", "nk>ragiono</think>", "Ris", "posta"],
+                          "empty": [], "rate": ["OK: ", prompt], "half": ["Ini", "zio "]}[key]
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                for pc in pieces:
+                    self.wfile.write(("data: " + json.dumps({"choices": [{"delta": {"content": pc}}]}) + "\n\n").encode())
+                    self.wfile.flush()
+                    time.sleep(0.02)
+                if key == "half":
+                    self.connection.shutdown(2)           # il collegamento cade senza «[DONE]»
+                    return
+                self.wfile.write(b"data: [DONE]\n\n")
+
             def do_GET(self):
                 if self.path.endswith("/models"):
                     return self._send(200, {"data": [{"id": "fake-model"}]})
@@ -60,6 +86,8 @@ class FakeOpenAI:
                 prompt = body.get("messages", [{}])[-1].get("content", "")
                 ok = {"choices": [{"message": {"role": "assistant", "content": f"OK: {prompt}"}}],
                       "model": body.get("model")}
+                if body.get("stream") and key in ("good", "think", "empty", "half", "rate", "bad", "err500"):
+                    return self._stream(key, prompt)
                 if key == "plan":      # risponde con il piano JSON impostato dal test (analisi di un repository)
                     ok["choices"][0]["message"]["content"] = fake.plan_json
                     return self._send(200, ok)
