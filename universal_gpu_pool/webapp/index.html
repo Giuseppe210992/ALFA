@@ -1767,7 +1767,12 @@ async function loadResults(jobId, silent) {
     if ((data.files || []).length) {
       const fbox = document.createElement('div');
       fbox.className = 'res';
-      fbox.innerHTML = '<b>File del risultato</b><div class="muted small" style="margin:4px 0 8px">Il file <code>.glb</code> si apre con Blender, MeshLab o un viewer web (es. gltf-viewer.donmccurdy.com: trascina il file nella pagina). Il file <code>scene_splat.ply</code> (Gaussian Splatting) si apre su <b>superspl.at/editor</b>.</div><div class="row" id="filebtns"></div>';
+      const fnames = data.files.map(f => String(f.name || f.path || '').toLowerCase());
+      const tips = [];
+      if (fnames.some(n => n.endsWith('.glb'))) tips.push('Il file <code>.glb</code> si apre con Blender, MeshLab o un viewer web (es. gltf-viewer.donmccurdy.com: trascina il file nella pagina).');
+      if (fnames.some(n => n.endsWith('.ply'))) tips.push('Il file <code>scene_splat.ply</code> (Gaussian Splatting) si apre su <b>superspl.at/editor</b>.');
+      if (fnames.some(n => n.endsWith('risposta.txt'))) tips.push('<code>RISPOSTA.txt</code> contiene la risposta del modello; <code>summary.json</code> dice come è stato caricato (memoria usata) e quanto ci ha messo.');
+      fbox.innerHTML = '<b>File del risultato</b>' + (tips.length ? '<div class="muted small" style="margin:4px 0 8px">' + tips.join(' ') + '</div>' : '') + '<div class="row" id="filebtns"></div>';
       data.files.forEach(f => {
         const b = document.createElement('button');
         b.className = 'btn ghost sm';
