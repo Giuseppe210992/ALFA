@@ -97,6 +97,12 @@ textarea{min-height:110px;resize:vertical}
 .chat-form{display:flex;gap:8px;align-items:flex-end;margin-top:10px}
 .chat-form textarea{min-height:48px;max-height:160px;resize:none;flex:1}
 .chat-form .btn{padding:13px 18px}
+.st{border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin-top:10px;background:var(--card2);word-break:break-word}
+.st .tl{font-weight:700}.st .th{color:var(--mut);font-size:.88rem;margin-top:2px}
+.st details{margin-top:6px}.st summary{cursor:pointer;color:var(--mut);font-size:.82rem}
+.st pre{background:#0b0f19;border:1px solid var(--line);border-radius:10px;padding:8px;overflow-x:auto;white-space:pre-wrap;font-size:.82rem;max-height:260px;overflow-y:auto}
+.st.final{border-color:var(--ok)}.st.bad{border-color:var(--bad)}
+.st .files{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .hint{font-size:.75rem;color:var(--mut);margin-top:4px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:12px;font-weight:600;background:var(--acc);color:#fff}
 .btn:hover{background:var(--acc2)}
@@ -323,6 +329,7 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
 
     <nav class="tabs" id="tabs" aria-label="Sezioni">
       <button type="button" class="tab on" data-tab="chat">💬 Chat</button>
+      <button type="button" class="tab" data-tab="agent">🤖 Agente</button>
       <button type="button" class="tab" data-tab="tools">🧰 Strumenti</button>
     </nav>
 
@@ -343,6 +350,23 @@ details.tech summary{cursor:pointer;color:var(--mut);font-size:.85rem}
         <textarea id="chat-input" rows="1" placeholder="Scrivi un messaggio…" aria-label="Messaggio"></textarea>
         <button type="submit" class="btn" id="chat-send">Invia</button>
       </form>
+    </section>
+
+    <!-- AGENTE -->
+    <section id="tab-agent" class="card hide">
+      <h2 style="margin-top:0">🤖 Agente</h2>
+      <p class="muted" style="margin:0 0 10px">Descrivi cosa vuoi ottenere: l'agente lavora <b>a passi</b> e li vedi tutti. Può leggere pagine web, fare calcoli, scrivere file e, <b>solo su Kaggle</b> (mai sul tuo dispositivo), eseguire codice Python.</p>
+      <textarea id="agent-goal" placeholder="Es.: Leggi https://it.wikipedia.org/wiki/Pisa e fammi un riassunto in 5 punti.&#10;Oppure: nel file allegato calcola la media per mese e scrivimi una relazione."></textarea>
+      <div class="row" style="margin-top:8px">
+        <label class="btn ghost sm" for="agent-files" style="cursor:pointer">📎 Allega file di testo o CSV</label>
+        <input type="file" id="agent-files" class="hide" multiple accept=".txt,.csv,.tsv,.md,.json,text/*">
+        <span class="small muted" id="agent-files-names"></span>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn" id="agent-run">▶ Avvia</button>
+        <button type="button" class="btn ghost hide" id="agent-stop">■ Ferma</button>
+      </div>
+      <div id="agent-log"></div>
     </section>
 
     <div id="tab-tools" class="hide">
@@ -1257,8 +1281,8 @@ async function openPhone(open) {
 }
 /* ---------------- Schede ---------------- */
 function showTab(t) {
-  if (!['chat', 'tools'].includes(t)) t = 'chat';
-  ['chat', 'tools'].forEach(n => { const el = $('#tab-' + n); if (el) el.classList.toggle('hide', n !== t); });
+  if (!['chat', 'agent', 'tools'].includes(t)) t = 'chat';
+  ['chat', 'agent', 'tools'].forEach(n => { const el = $('#tab-' + n); if (el) el.classList.toggle('hide', n !== t); });
   $$('#tabs .tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   store('pool_tab', t);
   if (t === 'chat') { const lg = $('#chat-log'); if (lg) lg.scrollTop = lg.scrollHeight; }
@@ -1397,6 +1421,95 @@ $('#chat-del').onclick = () => {
   if (chatBusy || !chatCur) return;
   chats = chats.filter(c => c !== chatCur); chatCur = chats[0] || null; saveChats(); renderHist(); renderChat();
 };
+/* ---------------- Agente ---------------- */
+let agentFiles = [], agentBusy = null;
+const TOOL_LABEL = { scarica: '🌐 Legge una pagina web', leggi_file: '📄 Legge un file', scrivi_file: '📝 Scrive un file', calcola: '🧮 Fa un calcolo',
+                     python: '🐍 Esegue codice su Kaggle (circa 1 minuto)' };
+$('#agent-files').addEventListener('change', async ev => {
+  agentFiles = [];
+  for (const f of [...ev.target.files].slice(0, 5)) {
+    if (f.size > 200000) { toast(f.name + ': troppo grande (massimo 200 KB)', 4000); continue; }
+    try { agentFiles.push({ name: f.name, text: await f.text() }); } catch (e) { /* illeggibile */ }
+  }
+  $('#agent-files-names').textContent = agentFiles.map(f => f.name).join(', ');
+});
+function agentUi(busy) {
+  $('#agent-run').classList.toggle('hide', busy);
+  $('#agent-stop').classList.toggle('hide', !busy);
+  $('#agent-goal').disabled = busy;
+}
+async function agentDownload(id, name) {
+  const path = '/agent/files/' + id + '/' + encodeURIComponent(name);
+  if (window.AndroidBridge) { window.AndroidBridge.download(path, name, tok); toast('Salvataggio nella cartella Download…', 3000); return; }
+  try {
+    const r = await fetch(path, { headers: { 'X-Pool-Token': tok } });
+    if (!r.ok) throw new Error('errore ' + r.status);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob()); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch (e) { toast('Download non riuscito: ' + e.message, 4000); }
+}
+async function agentRun() {
+  const goal = $('#agent-goal').value.trim();
+  if (goal.length < 5) { toast('Descrivi cosa vuoi ottenere.'); return; }
+  const log = $('#agent-log'); log.innerHTML = '';
+  const ac = new AbortController(); agentBusy = ac; agentUi(true);
+  let runId = '', cur = null, think = null;
+  const card = (cls, html) => { const d = document.createElement('div'); d.className = 'st ' + cls; d.innerHTML = html; log.appendChild(d); d.scrollIntoView({ block: 'nearest' }); return d; };
+  const thinking = txt => { if (think) think.remove(); think = card('', '<span class="dots"><i></i><i></i><i></i></span> ' + escapeHtml(txt)); };
+  thinking('L\'agente sta pensando…');
+  const handle = ev => {
+    if (ev.type === 'start') runId = ev.id;
+    else if (ev.type === 'step') {
+      if (think) { think.remove(); think = null; }
+      cur = card('', `<div class="tl">Passo ${ev.n} · ${escapeHtml(TOOL_LABEL[ev.tool] || ev.tool)}</div>` +
+        (ev.thought ? `<div class="th">${escapeHtml(ev.thought)}</div>` : '') +
+        `<details><summary>Cosa ha chiesto</summary><pre>${escapeHtml(JSON.stringify(ev.args, null, 2))}</pre></details>`);
+      thinking(ev.tool === 'python' ? 'Il codice gira su Kaggle: ci vuole circa un minuto…' : 'In corso…');
+    } else if (ev.type === 'result') {
+      if (think) { think.remove(); think = null; }
+      if (cur) { cur.insertAdjacentHTML('beforeend', `<details ${ev.ok ? '' : 'open'}><summary>${ev.ok ? 'Risultato' : 'Errore (l\'agente prova a correggere)'}</summary><pre>${escapeHtml(ev.text)}</pre></details>`); if (!ev.ok) cur.classList.add('bad'); }
+      thinking('L\'agente sta pensando…');
+    } else if (ev.type === 'final') {
+      if (think) { think.remove(); think = null; }
+      const c = card('final', '<div class="tl">✅ Fatto</div><div style="margin-top:6px">' + renderMd(ev.text) + '</div>');
+      if ((ev.files || []).length) {
+        const box = document.createElement('div'); box.className = 'files';
+        ev.files.forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost sm'; b.textContent = '⬇ ' + n; b.onclick = () => agentDownload(runId, n); box.appendChild(b); });
+        c.appendChild(box);
+      }
+    } else if (ev.type === 'error') {
+      if (think) { think.remove(); think = null; }
+      card('bad', '<div class="tl">⚠ Non sono riuscito</div><div style="margin-top:6px">' + escapeHtml(ev.text) + '</div>');
+    }
+  };
+  try {
+    const r = await fetch('/agent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Pool-Token': tok },
+      body: JSON.stringify({ goal, files: agentFiles }), signal: ac.signal });
+    if (!r.ok) { let j = {}; try { j = await r.json(); } catch (e) {} throw new Error(j.error || ('errore ' + r.status)); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '';
+    for (;;) {
+      const { value, done } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line) continue;
+        try { handle(JSON.parse(line)); } catch (e) { /* riga incompleta */ }
+      }
+    }
+  } catch (e) {
+    if (think) { think.remove(); think = null; }
+    if (e.name === 'AbortError') card('', '<div class="th">Fermato.</div>');
+    else card('bad', '<div class="tl">⚠ Collegamento interrotto</div><div style="margin-top:6px">' + escapeHtml(e.message) + '</div>');
+  } finally { if (think) think.remove(); agentBusy = null; agentUi(false); }
+}
+$('#agent-run').onclick = agentRun;
+$('#agent-stop').onclick = () => { if (agentBusy) agentBusy.abort(); };
+
 loadChats(); renderHist(); renderChat(); showTab(lget('pool_tab') || 'chat');
 
 /* ---------------- App installabile (icona Home) ---------------- */

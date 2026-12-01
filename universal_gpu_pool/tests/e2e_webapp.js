@@ -127,6 +127,16 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); console.log(
     assert(await page.locator('#chat-log .chat-empty').isVisible(), 'Chat: «Nuova» riparte da una chat vuota');
     assert(await page.locator('#chat-hist option').count() === 2, 'Chat: la chat precedente è nell\'elenco');
     await page.screenshot({ path: path.join(shots, '2b_chat.png'), fullPage: true });
+    // Agente: la scheda funziona e un errore del modello (il finto servizio non risponde in JSON) è spiegato in italiano
+    await page.click('#tabs [data-tab=agent]');
+    assert(await page.locator('#tab-agent').isVisible() && await page.locator('#tab-chat').isHidden(), 'Agente: scheda raggiungibile');
+    await page.fill('#agent-goal', 'Fai una cosa molto semplice per me');
+    await page.click('#agent-run');
+    await page.waitForSelector('#agent-log .st.bad', { timeout: 25000 });
+    const agErr = await page.locator('#agent-log .st.bad').first().textContent();
+    assert(/formato giusto/.test(agErr), 'Agente: errore del modello mostrato in modo comprensibile');
+    assert(await page.locator('#agent-run').isVisible() && await page.locator('#agent-stop').isHidden(), 'Agente: «Avvia» torna disponibile');
+    await page.screenshot({ path: path.join(shots, '2c_agente.png'), fullPage: true });
     await page.click('#tabs [data-tab=tools]');
     assert(await page.locator('#tab-tools').isVisible(), 'Strumenti: scheda raggiungibile');
 

@@ -187,6 +187,43 @@ class SystemTest(unittest.TestCase):
         code, r = self.call("POST", "/settings/test", {"name": "groq"})
         self.assertFalse(r["ok"]); self.assertIn("chiave mancante", r["error"])
 
+    # ---------- agente ----------
+    def agent_post(self, body, token=TOKEN):
+        req = urllib.request.Request(self.base + "/agent", method="POST", data=json.dumps(body).encode(),
+                                     headers={"X-Pool-Token": token or "", "Content-Type": "application/json"})
+        try:
+            with OPENER.open(req, timeout=30) as r:
+                return r.status, [json.loads(l) for l in r.read().decode().splitlines() if l.strip()]
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read() or b"{}")
+
+    def test_0600_agent_streams_steps_and_final_answer(self):
+        self.fake.plan_json = json.dumps({"pensiero": "basta così", "strumento": "fine", "argomenti": {"risposta": "Fatto!"}})
+        self.connect_account("plan")
+        try:
+            code, ev = self.agent_post({"goal": "Fai una cosa molto semplice"})
+            self.assertEqual(code, 200, ev)
+            self.assertEqual([e["type"] for e in ev], ["start", "final"]); self.assertEqual(ev[-1]["text"], "Fatto!")
+            self.assertRegex(ev[0]["id"], r"^[0-9a-f]{12}$")
+            self.assertEqual(self.agent_post({"goal": "no"})[0], 400)
+            self.assertEqual(self.agent_post({"goal": "x" * 5000})[0], 400)
+            self.assertEqual(self.agent_post({"goal": "Fai una cosa semplice"}, token="sbagliato")[0], 401)
+        finally:
+            self.fake.plan_json = "{}"
+            self.connect_account("good")
+
+    def test_0601_agent_files_are_served_safely(self):
+        d = Path(self.cfg["store_root"]) / "agent" / "abcdef123456"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "relazione.md").write_text("ciao dall'agente")
+        (Path(self.cfg["store_root"]) / "segreto.txt").write_text("NON DEVE USCIRE")
+        code, body = self.call("GET", "/agent/files/abcdef123456/relazione.md")
+        self.assertEqual((code, body), (200, "ciao dall'agente"))
+        for bad in ("/agent/files/abcdef123456/..%2Fsegreto.txt", "/agent/files/abcdef123456/%2e%2e/segreto.txt", "/agent/files/ZZ/relazione.md",
+                    "/agent/files/abcdef123456/non_esiste.md", "/agent/files/abcdef123456", "/agent/files/../../etc/passwd"):
+            self.assertIn(self.call("GET", bad)[0], (400, 404), bad)
+        self.assertEqual(self.call("GET", "/agent/files/abcdef123456/relazione.md", token="sbagliato")[0], 401)
+
     # ---------- chat con memoria e risposta a flusso ----------
     def chat(self, msgs, token=TOKEN, **extra):
         data = json.dumps({"messages": msgs, **extra}).encode()

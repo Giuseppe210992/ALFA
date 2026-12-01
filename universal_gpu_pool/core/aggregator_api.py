@@ -1,6 +1,6 @@
 """Router centrale: API REST + macchina a stati + pagina di stato. Tutte le transizioni di
 stato sono codice deterministico sotto un unico lock."""
-import hmac, json, mimetypes, os, threading, time, urllib.request, uuid
+import hmac, json, mimetypes, os, re, threading, time, urllib.parse, urllib.request, uuid
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -745,6 +745,50 @@ class Router:
                 yield line({"error": f"{type(e).__name__}: {e}"})
         return 200, StreamResponse(gen())
 
+    def agent(self, body):
+        """Agente: esegue un compito a passi e manda ogni passo a flusso (una riga JSON per evento)."""
+        import shutil
+        goal = str(body.get("goal") or "").strip()
+        if len(goal) < 5:
+            raise BadRequest("descrivi cosa vuoi ottenere")
+        if len(goal) > 4000:
+            raise BadRequest("la descrizione è troppo lunga (massimo 4000 caratteri)")
+        att = {}
+        for f in (body.get("files") or [])[:5]:
+            if isinstance(f, dict) and f.get("name"):
+                att[str(f["name"])] = str(f.get("text") or "")[:200000]
+        root = Path(str(self.cfg.get("store_root") or "gpu_pool_store")) / "agent"
+        root.mkdir(parents=True, exist_ok=True)
+        old = sorted((d for d in root.iterdir() if d.is_dir() and d.parent == root), key=lambda d: d.stat().st_mtime)
+        for d in old[:-19]:                                   # si tengono le ultime 20 aree di lavoro
+            shutil.rmtree(d, ignore_errors=True)
+        ws = root / uuid.uuid4().hex[:12]
+
+        def gen():
+            from core.agent import run_agent
+            from core.remote_api_backend import get_shared_backend
+            try:
+                for ev in run_agent(goal, get_shared_backend(), ws, att):
+                    yield (json.dumps(ev, ensure_ascii=False) + "\n").encode("utf-8")
+            except Exception as e:
+                yield (json.dumps({"type": "error", "text": f"{type(e).__name__}: {e}"}, ensure_ascii=False) + "\n").encode("utf-8")
+        return 200, StreamResponse(gen())
+
+    def agent_file(self, path):
+        """File prodotto da un agente: /agent/files/<id>/<nome>."""
+        from core.agent import safe_name
+        parts = path.split("/")
+        if len(parts) != 5 or not re.fullmatch(r"[0-9a-f]{12}", parts[3]):
+            raise NotFound("file inesistente")
+        try:
+            name = safe_name(urllib.parse.unquote(parts[4]))
+        except ValueError:
+            raise NotFound("file inesistente")
+        target = Path(str(self.cfg.get("store_root") or "gpu_pool_store")) / "agent" / parts[3] / name
+        if not target.is_file():
+            raise NotFound("file inesistente")
+        return FileResponse(target, name)
+
     def chat_engines(self):
         """Servizi tra cui scegliere nella chat: «automatico» (alterna da solo) e uno per ogni account collegato, col nome del modello."""
         from core.remote_api_backend import get_shared_backend
@@ -754,6 +798,10 @@ class Router:
         return out
 
     def handle(self, method, path, q, body):
+        if (method, path) == ("POST", "/agent"):
+            return self.agent(body)
+        if method == "GET" and path.startswith("/agent/files/"):
+            return 200, self.agent_file(path)
         if (method, path) == ("GET", "/chat/engines"):
             return 200, {"engines": self.chat_engines()}
         if (method, path) == ("POST", "/chat"):
