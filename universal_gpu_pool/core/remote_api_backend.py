@@ -428,7 +428,7 @@ class RemoteAPIBackend:
             raise RuntimeError(msg)
         self._success(p)
 
-    def stream(self, messages, wait_s=20, **params):
+    def stream(self, messages, wait_s=20, only=None, **params):
         """Come generate(), ma ritorna (testo, nome_provider) a pezzi man mano che arriva.
         Se un provider fallisce prima di mandare testo si passa al successivo; se non ce n'è uno libero entro wait_s si rinuncia."""
         params.setdefault("temperature", 0.5)
@@ -438,6 +438,10 @@ class RemoteAPIBackend:
             raise NoProviderError(
                 "Nessuna chiave API configurata. Apri «Account e chiavi» e inserisci almeno una chiave "
                 "(es. Groq, Cerebras o Gemini: sono gratuite).")
+        if only:                                    # l'utente ha scelto un servizio preciso
+            active = [p for p in active if p.name == only]
+            if not active:
+                raise NoProviderError("Il servizio scelto non è collegato: scegline un altro o collegalo da «Account e chiavi».")
         deadline, last_err = time.time() + wait_s, None
         while True:
             waits = []

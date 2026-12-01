@@ -720,6 +720,7 @@ class Router:
             msgs.pop(0)
         full = [{"role": "system", "content": str(body.get("system") or DEFAULT_CHAT_SYSTEM)[:4000]}] + msgs
         engine = str(body.get("engine") or "free")
+        only = engine[2:] if engine.startswith("p:") else None
         try:
             max_tokens = max(64, min(4000, int(body.get("max_tokens") or 1500)))
             temperature = max(0.0, min(1.5, float(body.get("temperature", 0.5))))
@@ -733,9 +734,9 @@ class Router:
             from core.remote_api_backend import NoProviderError, get_shared_backend
             prov = None
             try:
-                if engine != "free":
+                if engine != "free" and not only:
                     raise BadRequest("motore sconosciuto")
-                for piece, prov in get_shared_backend().stream(full, max_tokens=max_tokens, temperature=temperature):
+                for piece, prov in get_shared_backend().stream(full, only=only, max_tokens=max_tokens, temperature=temperature):
                     yield line({"t": piece})
                 yield line({"done": True, "provider": prov})
             except (NoProviderError, BadRequest) as e:
@@ -744,7 +745,17 @@ class Router:
                 yield line({"error": f"{type(e).__name__}: {e}"})
         return 200, StreamResponse(gen())
 
+    def chat_engines(self):
+        """Servizi tra cui scegliere nella chat: «automatico» (alterna da solo) e uno per ogni account collegato, col nome del modello."""
+        from core.remote_api_backend import get_shared_backend
+        out = [{"id": "free", "label": "⚡ Automatico (consigliato)"}]
+        for p in get_shared_backend().active_providers():
+            out.append({"id": "p:" + p.name, "label": f"{p.label or p.name} · {p.model}"})
+        return out
+
     def handle(self, method, path, q, body):
+        if (method, path) == ("GET", "/chat/engines"):
+            return 200, {"engines": self.chat_engines()}
         if (method, path) == ("POST", "/chat"):
             return self.chat(body)
         if (method, path) == ("GET", "/status"):

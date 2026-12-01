@@ -632,6 +632,7 @@ function showLogin(err) {
 function showApp() {
   $('#view-login').classList.add('hide');
   $('#view-app').classList.remove('hide');
+  if (typeof loadEngines === 'function') loadEngines();
 }
 
 async function api(path, opt = {}) {
@@ -1370,6 +1371,20 @@ async function chatSend() {
     saveChats(); renderChat(); renderHist();
   }
 }
+/* elenco dei servizi tra cui scegliere (uno per ogni account collegato, col nome del modello) */
+async function loadEngines() {
+  if (!tok) return;
+  try {
+    const r = await api('/chat/engines');
+    const sel = $('#chat-engine'), cur = sel.value;
+    const html = r.engines.map(e => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.label)}</option>`).join('');
+    if (sel.dataset.sig === html) return;                 // niente cambia: non si tocca l'elenco mentre l'utente lo apre
+    sel.dataset.sig = html;
+    sel.innerHTML = html;
+    if (r.engines.some(e => e.id === cur)) sel.value = cur;
+  } catch (e) { /* resta l'elenco di base */ }
+}
+['focus', 'mousedown', 'touchstart'].forEach(ev => $('#chat-engine').addEventListener(ev, loadEngines, { passive: true }));
 $('#chat-form').addEventListener('submit', ev => { ev.preventDefault(); chatSend(); });
 $('#chat-input').addEventListener('input', autoGrow);
 $('#chat-input').addEventListener('keydown', ev => {

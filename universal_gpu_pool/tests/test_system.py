@@ -213,6 +213,18 @@ class SystemTest(unittest.TestCase):
         self.assertTrue(sent["stream"]); self.assertEqual(sent["messages"][0]["role"], "system")
         self.assertEqual([m["content"] for m in sent["messages"][1:]], ["ciao", "ciao a te", "come va?"], "tutta la conversazione va al modello")
 
+    def test_0555_chat_can_pick_a_service(self):
+        self.connect_account("good")
+        code, r = self.call("GET", "/chat/engines")
+        self.assertEqual(code, 200)
+        ids = [e["id"] for e in r["engines"]]
+        self.assertEqual(ids[0], "free"); self.assertIn("p:custom", ids)
+        self.assertIn("fake-model", [e["label"] for e in r["engines"] if e["id"] == "p:custom"][0])
+        code, lines = self.chat([{"role": "user", "content": "x"}], engine="p:custom")
+        self.assertEqual("".join(l["t"] for l in lines if "t" in l), "OK: x fine")
+        code, lines = self.chat([{"role": "user", "content": "x"}], engine="p:nonesiste")
+        self.assertIn("non è collegato", lines[-1]["error"])
+
     def test_056_chat_hides_reasoning_tags(self):
         self.connect_account("think")
         code, lines = self.chat([{"role": "user", "content": "x"}])
