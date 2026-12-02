@@ -13,6 +13,8 @@ const app = createApp({
   runAdb: makeRunAdb({ target }),
   allowlist: parseAllowlist(process.env.ALLOWED_PACKAGES),
   enableText: process.env.ENABLE_TEXT === "true",
+  // Opt-in esplicito: prefissi della lista nera permanente da sbloccare (es. com.whatsapp)
+  override: parseAllowlist(process.env.HARD_DENY_OVERRIDE),
 });
 
 const port = Number(process.env.PORT) || 3000;

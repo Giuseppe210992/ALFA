@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createApp } from "../lib/app.js";
-import { checkPackage, sanitizeText, isValidTarget, parseAllowlist, safeEqual } from "../lib/security.js";
+import { encodeUnicodeText, summarizeUi, checkPackage, sanitizeText, isValidTarget, parseAllowlist, safeEqual } from "../lib/security.js";
 
 const KEY = "k".repeat(32);
 const allow = parseAllowlist("com.android.chrome, com.google.android.youtube");
@@ -86,4 +86,17 @@ test("rate limit", async () => {
   for (let i = 0; i < 5; i++) codes.push((await fetch(url, { method: "POST", headers: hdr(), body: "{}" })).status);
   srv.close();
   assert.deepEqual(codes, [401, 401, 401, 429, 429]);
+});
+
+test("override esplicito della lista nera + unicode + read_screen", () => {
+  assert.equal(checkPackage("com.whatsapp", ["com.whatsapp"], ["com.whatsapp"]).ok, true);
+  assert.equal(checkPackage("com.android.vending", ["com.android.vending"], ["com.whatsapp"]).ok, false);
+  assert.equal(Buffer.from(encodeUnicodeText("Perché sì 👍\nCiao"), "base64").toString(), "Perché sì 👍\nCiao");
+  assert.equal(encodeUnicodeText("a\u0000b"), null);
+  const xml = '<node text="Invia" class="android.widget.Button" resource-id="x:id/send" clickable="true" bounds="[0,0][100,50]"/>' +
+    '<node text="segreto" class="android.widget.EditText" password="true" clickable="true" bounds="[0,100][100,150]"/>';
+  const ui = summarizeUi(xml);
+  assert.deepEqual([ui[0].label, ui[0].x, ui[0].y, ui[0].id], ["Invia", 50, 25, "send"]);
+  assert.equal(ui[1].label, "");
+  assert.equal(ui[1].password, true);
 });

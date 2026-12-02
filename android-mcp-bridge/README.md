@@ -54,6 +54,19 @@ Aggiungi un connettore MCP remoto con URL `https://<servizio>.onrender.com/mcp/<
 (oppure `/mcp` con header `x-api-key` / Bearer se il tuo client li supporta).
 Il token nell'URL può finire nei log di Render/proxy: usalo solo se non hai alternative e ruotalo se sospetti una fuga.
 
+## Uso come assistente per le app dei clienti (voce)
+
+Flusso: parli con l'app Claude sul telefono (modalità vocale) → Claude chiama il connettore → legge lo schermo (`read_screen`/`screenshot`) → tocca e scrive → **tu confermi prima di ogni invio**.
+
+Configurazione per questo uso:
+1. `ENABLE_TEXT=true` e installa sul telefono **ADBKeyboard** (`com.android.adbkeyboard`), attivandola come tastiera: senza, accenti ed emoji non si scrivono via ADB.
+2. Metti in `ALLOWED_PACKAGES` solo le app clienti che ti servono.
+3. WhatsApp e simili sono bloccati di default. Per sbloccarli di proposito: `HARD_DENY_OVERRIDE=com.whatsapp` (e aggiungi `com.whatsapp` ad `ALLOWED_PACKAGES`). Play Store, Impostazioni, banche e Wallet restano bloccati.
+4. `type_unicode` scrive ma **non invia**: l'invio resta un tocco separato, da fare solo dopo il tuo "sì". Dillo a Claude nelle istruzioni del progetto: "mai inviare a un cliente senza conferma".
+5. Dati dei clienti: lo schermo passa da Claude e dal server. Valuta l'informativa privacy/GDPR verso i clienti.
+
+Strumenti aggiuntivi: `read_screen` (elementi con coordinate, password oscurate), `long_press`, `type_unicode`.
+
 ## Limiti da conoscere
 - Piano gratuito Render: va in sleep dopo 15 min, ~30–60 s al risveglio.
 - Chi ha la chiave può comandare il telefono (tap, schermo, app in allowlist): trattala come una password, e tieni il telefono bloccato con PIN (l'ADB non lo aggira).
