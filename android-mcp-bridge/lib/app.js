@@ -66,6 +66,16 @@ export function buildMcpServer({ runAdb, allowlist, enableText, override = [], l
     return text("Swipe eseguito");
   });
 
+  server.registerTool("list_packages", {
+    title: "Elenca pacchetti", description: "Elenca i nomi pacchetto installati (sola lettura), per costruire ALLOWED_PACKAGES. filter = testo da cercare (es. chrome, pulse, bbplan).",
+    inputSchema: { filter: z.string().max(60).regex(/^[A-Za-z0-9._]*$/).default(""), thirdPartyOnly: z.boolean().default(false) },
+    annotations: { readOnlyHint: true },
+  }, async ({ filter, thirdPartyOnly }) => {
+    audit("list_packages", `filter=${filter}`);
+    const out = await runAdb(["shell", "pm", "list", "packages", ...(thirdPartyOnly ? ["-3"] : []), ...(filter ? [filter] : [])]);
+    return text(out.replace(/^package:/gm, "") || "(nessun risultato)");
+  });
+
   server.registerTool("read_screen", {
     title: "Leggi schermo", description: "Elenco compatto degli elementi visibili (testo, tipo, coordinate x,y da usare con tap). Più affidabile dello screenshot per trovare pulsanti e campi. I campi password sono oscurati.",
     inputSchema: {}, annotations: { readOnlyHint: true },

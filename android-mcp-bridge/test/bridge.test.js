@@ -54,7 +54,7 @@ test("MCP: tools/list e chiamate (header, Bearer, token nel percorso)", async ()
   await withServer(async (base, calls) => {
     const list = await fetch(`${base}/mcp`, { method: "POST", headers: hdr({ "x-api-key": KEY }), body: rpc("tools/list", {}) });
     const names = (await list.json()).result.tools.map((t) => t.name);
-    for (const n of ["list_devices", "screenshot", "open_app", "press_key", "tap", "swipe", "type_text"]) assert.ok(names.includes(n), n);
+    for (const n of ["list_devices", "screenshot", "open_app", "list_packages", "press_key", "tap", "swipe", "type_text"]) assert.ok(names.includes(n), n);
 
     const call = (url, h, name, args) => fetch(url, { method: "POST", headers: hdr(h), body: rpc("tools/call", { name, arguments: args }) }).then((r) => r.json());
 
@@ -73,6 +73,10 @@ test("MCP: tools/list e chiamate (header, Bearer, token nel percorso)", async ()
 
     r = await call(`${base}/mcp`, { "x-api-key": KEY }, "press_key", { key: "POWER" });
     assert.ok(r.error || r.result.isError, "tasto non in elenco rifiutato");
+    r = await call(`${base}/mcp`, { "x-api-key": KEY }, "list_packages", { filter: "chrome;reboot" });
+    assert.ok(r.error || r.result.isError, "filtro con caratteri speciali rifiutato");
+    r = await call(`${base}/mcp`, { "x-api-key": KEY }, "list_packages", { filter: "chrome" });
+    assert.deepEqual(calls.at(-1), ["shell", "pm", "list", "packages", "chrome"]);
     r = await call(`${base}/mcp`, { "x-api-key": KEY }, "tap", { x: 10, y: 20 });
     assert.deepEqual(calls.at(-1), ["shell", "input", "tap", "10", "20"]);
   });
