@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: android-mcp-bridge
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: false
+    envVars:
+      - key: API_KEY            # almeno 24 caratteri casuali: openssl rand -hex 32
+        sync: false
+      - key: TS_AUTHKEY         # chiave Tailscale: ephemeral + tag:android-bridge
+        sync: false
+      - key: ANDROID_TARGET     # es. 100.64.1.20:5555
+        sync: false
+      - key: ADB_KEY_B64
+        sync: false
+      - key: ADB_PUB_B64
+        sync: false
+      - key: ALLOWED_PACKAGES   # es. com.android.chrome,com.google.android.youtube
+        sync: false
+      - key: ENABLE_TEXT
+        value: "false"

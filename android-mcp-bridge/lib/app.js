@@ -1,0 +1,121 @@
+import express from "express";
+import { z } from "zod";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+import {
+  KEYS, checkPackage, sanitizeText, safeEqual, extractToken, createRateLimiter,
+} from "./security.js";
+
+const int = (max) => z.number().int().min(0).max(max);
+const text = (s) => ({ content: [{ type: "text", text: s }] });
+const fail = (s) => ({ content: [{ type: "text", text: s }], isError: true });
+
+export function buildMcpServer({ runAdb, allowlist, enableText, log }) {
+  const server = new McpServer({ name: "android-bridge", version: "2.0.0" });
+  const audit = (tool, detail = "") => log(`[audit] tool=${tool} ${detail}`.trim());
+
+  server.registerTool("list_devices", {
+    title: "Elenca dispositivi", description: "Mostra i dispositivi ADB collegati.",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => { audit("list_devices"); return text(await runAdb(["devices"])); });
+
+  server.registerTool("screenshot", {
+    title: "Screenshot", description: "Cattura lo schermo del telefono (PNG).",
+    inputSchema: {}, annotations: { readOnlyHint: true },
+  }, async () => {
+    audit("screenshot");
+    const png = await runAdb(["exec-out", "screencap", "-p"], { binary: true, timeout: 15_000 });
+    return { content: [{ type: "image", data: png.toString("base64"), mimeType: "image/png" }] };
+  });
+
+  server.registerTool("open_app", {
+    title: "Apri app", description: "Apre un'app presente nella allowlist (ALLOWED_PACKAGES).",
+    inputSchema: { packageName: z.string().max(200) },
+  }, async ({ packageName }) => {
+    const c = checkPackage(packageName, allowlist);
+    audit("open_app", `pkg=${packageName} allowed=${c.ok}`);
+    if (!c.ok) return fail(c.reason);
+    await runAdb(["shell", "monkey", "-p", packageName, "-c", "android.intent.category.LAUNCHER", "1"]);
+    return text(`Aperta: ${packageName}`);
+  });
+
+  server.registerTool("press_key", {
+    title: "Premi tasto", description: `Tasti consentiti: ${Object.keys(KEYS).join(", ")}.`,
+    inputSchema: { key: z.enum(Object.keys(KEYS)) },
+  }, async ({ key }) => {
+    audit("press_key", `key=${key}`);
+    await runAdb(["shell", "input", "keyevent", String(KEYS[key])]);
+    return text(`Premuto ${key}`);
+  });
+
+  server.registerTool("tap", {
+    title: "Tocca", description: "Tocco alle coordinate (pixel) indicate.",
+    inputSchema: { x: int(10000), y: int(10000) },
+  }, async ({ x, y }) => {
+    audit("tap", `x=${x} y=${y}`);
+    await runAdb(["shell", "input", "tap", String(x), String(y)]);
+    return text(`Tap ${x},${y}`);
+  });
+
+  server.registerTool("swipe", {
+    title: "Scorri", description: "Scorrimento tra due punti.",
+    inputSchema: { x1: int(10000), y1: int(10000), x2: int(10000), y2: int(10000), durationMs: z.number().int().min(50).max(3000).default(300) },
+  }, async ({ x1, y1, x2, y2, durationMs }) => {
+    audit("swipe");
+    await runAdb(["shell", "input", "swipe", ...[x1, y1, x2, y2, durationMs].map(String)]);
+    return text("Swipe eseguito");
+  });
+
+  if (enableText) {
+    server.registerTool("type_text", {
+      title: "Digita testo", description: "Digita testo semplice (lettere, numeri, spazio . , @ _ -). Mai password.",
+      inputSchema: { text: z.string().max(200) },
+    }, async ({ text: t }) => {
+      const safe = sanitizeText(t);
+      audit("type_text", `len=${t.length}`); // il contenuto non viene mai loggato
+      if (!safe) return fail("Testo non consentito");
+      await runAdb(["shell", "input", "text", safe]);
+      return text("Testo digitato");
+    });
+  }
+  return server;
+}
+
+export function createApp({ apiKey, runAdb, allowlist = [], enableText = false, log = console.log, rateMax = 60 }) {
+  if (!apiKey || apiKey.length < 24) throw new Error("API_KEY mancante o troppo corta (min 24 caratteri)");
+  const app = express();
+  app.disable("x-powered-by");
+  app.set("trust proxy", 1);
+  const limit = createRateLimiter({ max: rateMax });
+
+  app.get("/health", (_req, res) => res.json({ ok: true }));
+  app.use(express.json({ limit: "16kb" }));
+
+  const handler = async (req, res) => {
+    if (!limit(req.ip)) return res.status(429).json({ error: "Troppe richieste" });
+    if (!safeEqual(extractToken(req), apiKey)) {
+      log(`[auth] rifiutato ip=${req.ip}`);
+      return res.status(401).json({ error: "Non autorizzato" });
+    }
+    const server = buildMcpServer({ runAdb, allowlist, enableText, log });
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+    res.on("close", () => { transport.close(); server.close(); });
+    try {
+      await server.connect(transport);
+      await transport.handleRequest(req, res, req.body);
+    } catch (e) {
+      log(`[errore] ${e.message}`);
+      if (!res.headersSent) res.status(500).json({ error: "Errore interno" });
+    }
+  };
+  const notAllowed = (_req, res) => res.status(405).set("Allow", "POST").json({ error: "Usa POST" });
+
+  // Il token può stare nell'header (x-api-key / Bearer) oppure nel percorso,
+  // per i connettori Claude che non permettono header personalizzati.
+  for (const path of ["/mcp", "/mcp/:token"]) {
+    app.post(path, handler);
+    app.get(path, notAllowed);
+    app.delete(path, notAllowed);
+  }
+  return app;
+}
