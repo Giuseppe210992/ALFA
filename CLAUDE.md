@@ -44,6 +44,7 @@ Never cut: validation at trust boundaries, error handling that prevents data los
 ### Specifico ALFA
 
 - Testi per ospiti, sito e schede di invio: usa la skill `humanizer` (`.claude/skills/humanizer/`, MIT, da github.com/blader/humanizer). Le sue regole sono scritte per l'inglese: in italiano applica i principi (niente contrasti "non X ma Y", chiusure a effetto, triadi forzate, enfasi vuota), non le liste di parole.
+- Testi di vendita e persuasione: usa la skill `marketing-psychology` (`.claude/skills/marketing-psychology/`, MIT, da github.com/coreyhaines31/marketingskills). Mai dichiarare scarsità, urgenza, "ultime camere" o prezzi di riferimento che non risultino dai dati reali del server MCP (calendari e tariffe): in caso di dubbio, nessuna leva di scarsità.
 - Mai cambiare in modo implicito tariffe, disponibilità o testi legali/privacy: sono dati di business, non codice.
 - Log e tracce del Worker restano disattivati (coerenza con l'informativa privacy).
 - Ogni nuovo strumento MCP richiede `annotations.title` e un test in `mcp-server/test/`.
