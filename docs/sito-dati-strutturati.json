@@ -17,7 +17,7 @@
       "priceRange": "€40–€100",
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": "Via Appia 808 (angolo Via Elena di Savoia 2)",
+        "streetAddress": "Via Elena di Savoia 2 (angolo Via Appia)",
         "addressLocality": "Minturno",
         "addressRegion": "LT",
         "postalCode": "04026",
