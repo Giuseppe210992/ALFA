@@ -1,104 +1,122 @@
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "BedAndBreakfast",
-  "@id": "https://www.roomandrelax.it/#bnb",
-  "name": "Room&Relax",
-  "description": "B&B a Scauri (Minturno, LT): camere private con bagno privato, vicino alla stazione o a 100 metri dal mare. Da 40 € a notte in bassa stagione.",
-  "url": "https://www.roomandrelax.it",
-  "image": "https://320cf98bcd.clvaw-cdnwnd.com/f1a2e66ce2aac790da03b2d2f941cfce/200000004-aac7faac80/700/1728383008010.jpeg",
-  "telephone": "+39 392 124 8968",
-  "email": "info@roomandrelax.it",
-  "priceRange": "€40–€100",
-  "address": {
-    "@type": "PostalAddress",
-    "streetAddress": "Via Appia 808 (angolo Via Elena di Savoia 2)",
-    "addressLocality": "Minturno",
-    "addressRegion": "LT",
-    "postalCode": "04026",
-    "addressCountry": "IT"
-  },
-  "areaServed": "Scauri, Minturno",
-  "sameAs": [
-    "https://www.booking.com/hotel/it/room-amp-relax.html"
-  ],
-  "containsPlace": [
+  "@graph": [
     {
-      "@type": "Room",
-      "name": "Camera 201",
-      "description": "Camera privata al secondo piano, nei pressi della stazione, con letto matrimoniale, bagno privato e balcone.",
-      "bed": {
-        "@type": "BedDetails",
-        "typeOfBed": "Letto matrimoniale",
-        "numberOfBeds": 1
+      "@type": "BedAndBreakfast",
+      "@id": "https://www.roomandrelax.it/#scauri",
+      "name": "Room&Relax Scauri",
+      "brand": {
+        "@type": "Brand",
+        "name": "Room&Relax"
       },
-      "occupancy": {
-        "@type": "QuantitativeValue",
-        "maxValue": 2
+      "description": "B&B a Scauri (Minturno, LT): camere private con bagno privato e balcone, nei pressi della stazione. Da 40 € a notte in bassa stagione.",
+      "url": "https://www.roomandrelax.it",
+      "image": "https://320cf98bcd.clvaw-cdnwnd.com/f1a2e66ce2aac790da03b2d2f941cfce/200000004-aac7faac80/700/1728383008010.jpeg?ph=320cf98bcd",
+      "telephone": "+39 392 124 8968",
+      "email": "info@roomandrelax.it",
+      "priceRange": "€40–€100",
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": "Via Appia 808 (angolo Via Elena di Savoia 2)",
+        "addressLocality": "Minturno",
+        "addressRegion": "LT",
+        "postalCode": "04026",
+        "addressCountry": "IT"
       },
-      "amenityFeature": [
+      "areaServed": "Scauri, Minturno",
+      "sameAs": [
+        "https://www.booking.com/hotel/it/room-amp-relax-scauri.html"
+      ],
+      "containsPlace": [
         {
-          "@type": "LocationFeatureSpecification",
-          "name": "Bagno privato",
-          "value": true
+          "@type": "Room",
+          "name": "Camera 201",
+          "description": "Camera privata al secondo piano, nei pressi della stazione, con letto matrimoniale, bagno privato e balcone.",
+          "bed": {
+            "@type": "BedDetails",
+            "typeOfBed": "Letto matrimoniale",
+            "numberOfBeds": 1
+          },
+          "occupancy": {
+            "@type": "QuantitativeValue",
+            "maxValue": 2
+          },
+          "amenityFeature": [
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Bagno privato",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Balcone",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "TV 42 pollici",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Posto auto",
+              "value": true
+            }
+          ]
         },
         {
-          "@type": "LocationFeatureSpecification",
-          "name": "Balcone",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "TV 42 pollici",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "Posto auto",
-          "value": true
+          "@type": "Room",
+          "name": "Camera 203",
+          "description": "Camera privata al secondo piano, nei pressi della stazione, con letto una piazza e mezza, bagno privato e balcone.",
+          "bed": {
+            "@type": "BedDetails",
+            "typeOfBed": "Letto una piazza e mezza",
+            "numberOfBeds": 1
+          },
+          "occupancy": {
+            "@type": "QuantitativeValue",
+            "maxValue": 2
+          },
+          "amenityFeature": [
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Bagno privato",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Balcone",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "TV 42 pollici",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Posto auto",
+              "value": true
+            }
+          ]
         }
       ]
     },
     {
-      "@type": "Room",
-      "name": "Camera 203",
-      "description": "Camera privata al secondo piano, nei pressi della stazione, con letto una piazza e mezza, bagno privato e balcone.",
-      "bed": {
-        "@type": "BedDetails",
-        "typeOfBed": "Letto una piazza e mezza",
-        "numberOfBeds": 1
+      "@type": "BedAndBreakfast",
+      "@id": "https://www.roomandrelax.it/#berlinguer",
+      "name": "Room&Relax",
+      "brand": {
+        "@type": "Brand",
+        "name": "Room&Relax"
       },
-      "occupancy": {
-        "@type": "QuantitativeValue",
-        "maxValue": 2
-      },
-      "amenityFeature": [
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "Bagno privato",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "Balcone",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "TV 42 pollici",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "Posto auto",
-          "value": true
-        }
-      ]
-    },
-    {
-      "@type": "Room",
-      "name": "Camera Tripla Classic",
-      "description": "Camera privata al piano rialzato, a circa 100 metri dal mare, con letto matrimoniale e bagno privato. Due persone più una.",
+      "description": "Camera privata a circa 100 metri dal mare a Scauri (Minturno, LT), al piano rialzato, con letto matrimoniale e bagno privato. Da 40 € a notte in bassa stagione.",
+      "url": "https://www.roomandrelax.it",
+      "image": "https://320cf98bcd.clvaw-cdnwnd.com/f1a2e66ce2aac790da03b2d2f941cfce/200000019-c4b8cc4b8d/IMG_20211001_141249.jpeg?ph=320cf98bcd",
+      "telephone": "+39 392 124 8968",
+      "email": "info@roomandrelax.it",
+      "priceRange": "€40–€100",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Via Enrico Berlinguer",
@@ -107,25 +125,36 @@
         "postalCode": "04026",
         "addressCountry": "IT"
       },
-      "bed": {
-        "@type": "BedDetails",
-        "typeOfBed": "Letto matrimoniale",
-        "numberOfBeds": 1
-      },
-      "occupancy": {
-        "@type": "QuantitativeValue",
-        "maxValue": 3
-      },
-      "amenityFeature": [
+      "areaServed": "Scauri, Minturno",
+      "sameAs": [
+        "https://www.booking.com/hotel/it/room-amp-relax.html"
+      ],
+      "containsPlace": [
         {
-          "@type": "LocationFeatureSpecification",
-          "name": "Bagno privato",
-          "value": true
-        },
-        {
-          "@type": "LocationFeatureSpecification",
-          "name": "TV 42 pollici",
-          "value": true
+          "@type": "Room",
+          "name": "Camera Tripla Classic",
+          "description": "Camera privata al piano rialzato, a circa 100 metri dal mare, con letto matrimoniale e bagno privato. Due persone più una.",
+          "bed": {
+            "@type": "BedDetails",
+            "typeOfBed": "Letto matrimoniale",
+            "numberOfBeds": 1
+          },
+          "occupancy": {
+            "@type": "QuantitativeValue",
+            "maxValue": 3
+          },
+          "amenityFeature": [
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "Bagno privato",
+              "value": true
+            },
+            {
+              "@type": "LocationFeatureSpecification",
+              "name": "TV 42 pollici",
+              "value": true
+            }
+          ]
         }
       ]
     }
