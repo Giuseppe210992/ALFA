@@ -12,7 +12,11 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.Voice;
 import android.text.InputType;
+import android.view.View;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
@@ -33,6 +37,8 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
+    private TextToSpeech demo; private String demoEngine = ""; private final List<String> engineIds = new ArrayList<>(); private final List<Voice> voiceList = new ArrayList<>();
+    private Spinner engineSp, voiceSp, rateSp; private boolean engineFilled;
     private EditText url, token, minSec; private Switch enabled; private Spinner status; private TextView perms, result;
     private float d;
 
@@ -57,6 +63,18 @@ public class MainActivity extends Activity {
         minSec = new EditText(this); minSec.setInputType(InputType.TYPE_CLASS_NUMBER); minSec.setText(String.valueOf(Prefs.minSeconds(this))); root.addView(minSec);
 
         root.addView(button("Salva", v -> save()));
+        root.addView(text("Voce", 18, Color.BLACK));
+        root.addView(text("Se la voce non ti piace: prova un altro motore o un'altra voce. La migliore è di solito \"Sintesi vocale di Google\" con una voce di qualità alta (se manca, installala dal Play Store e scarica le voci italiane).", 13, Color.DKGRAY));
+        root.addView(label("Motore vocale"));
+        engineSp = new Spinner(this); root.addView(engineSp);
+        root.addView(label("Voce italiana"));
+        voiceSp = new Spinner(this); root.addView(voiceSp);
+        root.addView(label("Velocità"));
+        rateSp = new Spinner(this); rateSp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, new String[] {"Lenta", "Un po' lenta", "Normale", "Un po' veloce"}));
+        float r = Prefs.rate(this); rateSp.setSelection(r < 0.85f ? 0 : r < 0.95f ? 1 : r < 1.05f ? 2 : 3); root.addView(rateSp);
+        root.addView(button("Ascolta la voce", v -> speakDemo()));
+        root.addView(button("Impostazioni voce di Android", v -> openTtsSettings()));
+        initDemo(Prefs.engine(this));
         root.addView(text("Permessi", 18, Color.BLACK));
         perms = text("", 14, Color.DKGRAY); root.addView(perms);
         root.addView(button("Concedi i permessi", v -> askPermissions()));
@@ -70,6 +88,50 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() { super.onResume(); showPerms(); }
 
+    /** (Ri)crea il motore vocale di prova e riempie l'elenco dei motori e delle voci. */
+    private void initDemo(String engine) {
+        if (demo != null) { demo.shutdown(); demo = null; }
+        demoEngine = engine;
+        demo = new TextToSpeech(this, status -> {
+            if (status != TextToSpeech.SUCCESS) { result.setText("Questo motore vocale non parte: scegline un altro."); return; }
+            if (!engineFilled) {
+                engineFilled = true; List<String> labels = new ArrayList<>(); engineIds.clear(); int sel = 0;
+                for (TextToSpeech.EngineInfo i : demo.getEngines()) { if (i.name.equals(Prefs.engine(this))) sel = engineIds.size(); engineIds.add(i.name); labels.add(i.label); }
+                engineSp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels));
+                if (Prefs.engine(this).isEmpty()) { String def = demo.getDefaultEngine(); for (int k = 0; k < engineIds.size(); k++) if (engineIds.get(k).equals(def)) sel = k; }
+                engineSp.setSelection(sel);
+                engineSp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+                    @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) { if (pos < engineIds.size() && !engineIds.get(pos).equals(demoEngine)) initDemo(engineIds.get(pos)); }
+                    @Override public void onNothingSelected(AdapterView<?> p) {}
+                });
+                demoEngine = engineIds.isEmpty() ? "" : engineIds.get(sel);
+            }
+            fillVoices();
+        }, engine.isEmpty() ? null : engine);
+    }
+
+    private void fillVoices() {
+        voiceList.clear(); voiceList.addAll(Speech.voices(demo)); List<String> labels = new ArrayList<>(); int sel = 0;
+        for (int i = 0; i < voiceList.size(); i++) { labels.add(Speech.label(voiceList.get(i), i)); if (voiceList.get(i).getName().equals(Prefs.voice(this))) sel = i; }
+        if (labels.isEmpty()) labels.add("Nessuna voce italiana: installala dalle impostazioni");
+        voiceSp.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, labels)); voiceSp.setSelection(sel);
+    }
+
+    private void speakDemo() {
+        if (demo == null) return;
+        demo.setLanguage(java.util.Locale.ITALIAN);
+        int vi = voiceSp.getSelectedItemPosition(); if (vi >= 0 && vi < voiceList.size()) demo.setVoice(voiceList.get(vi));
+        demo.setSpeechRate(new float[] {0.8f, 0.9f, 1.0f, 1.15f}[Math.max(0, rateSp.getSelectedItemPosition())]);
+        demo.speak("Ciao, sono l'assistente di Room and Relax. Chiamata terminata. Era una prenotazione?", TextToSpeech.QUEUE_FLUSH, null, "demo");
+    }
+
+    private void openTtsSettings() {
+        try { startActivity(new Intent("com.android.settings.TTS_SETTINGS")); }
+        catch (RuntimeException e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (RuntimeException ignored) { /* nessuna schermata disponibile */ } }
+    }
+
+    @Override protected void onDestroy() { super.onDestroy(); if (demo != null) demo.shutdown(); ex.shutdownNow(); }
+
     private TextView text(String s, int sp, int color) { TextView t = new TextView(this); t.setText(s); t.setTextSize(sp); t.setTextColor(color); t.setPadding(0, (int) (8 * d), 0, (int) (4 * d)); return t; }
     private TextView label(String s) { return text(s, 13, Color.DKGRAY); }
     private Button button(String s, android.view.View.OnClickListener l) { Button x = new Button(this); x.setText(s); x.setOnClickListener(l); return x; }
@@ -80,6 +142,9 @@ public class MainActivity extends Activity {
         SharedPreferences.Editor e = Prefs.sp(this).edit().putString("url", u).putBoolean("enabled", enabled.isChecked()).putString("status", status.getSelectedItemPosition() == 1 ? "prenotata" : "riserva");
         String t = token.getText().toString().trim(); if (!t.isEmpty()) e.putString("token", t);
         int s = 10; try { s = Math.max(0, Math.min(600, Integer.parseInt(minSec.getText().toString().trim()))); } catch (NumberFormatException ignored) { /* resta 10 */ }
+        int ei = engineSp.getSelectedItemPosition(); e.putString("engine", ei >= 0 && ei < engineIds.size() ? engineIds.get(ei) : "");
+        int vi = voiceSp.getSelectedItemPosition(); e.putString("voice", vi >= 0 && vi < voiceList.size() ? voiceList.get(vi).getName() : "");
+        e.putFloat("rate", new float[] {0.8f, 0.9f, 1.0f, 1.15f}[Math.max(0, rateSp.getSelectedItemPosition())]);
         e.putInt("minSec", s).apply(); token.setText(""); token.setHint("Già impostato (scrivi per cambiarlo)");
         Toast.makeText(this, "Salvato", Toast.LENGTH_SHORT).show();
     }

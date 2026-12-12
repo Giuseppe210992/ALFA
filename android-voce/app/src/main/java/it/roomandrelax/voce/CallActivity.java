@@ -55,9 +55,10 @@ public class CallActivity extends Activity {
         int secs = (int) getIntent().getLongExtra("secs", 0);
         boolean test = getIntent().getBooleanExtra("test", false);
         String note = test ? "prova" : (secs > 0 ? "durata " + (secs / 60) + " min " + (secs % 60) + " s" : "");
+        String engine = Prefs.engine(this);
         tts = new TextToSpeech(this, status -> {
             if (status != TextToSpeech.SUCCESS) { heard.setText("La voce del telefono non è disponibile: puoi scrivere le risposte."); return; }
-            tts.setLanguage(Locale.ITALIAN);
+            Speech.apply(tts, this);
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 @Override public void onStart(String id) {}
                 @Override public void onDone(String id) { if (pendingListen) main.post(CallActivity.this::listen); }
@@ -65,7 +66,7 @@ public class CallActivity extends Activity {
             });
             ttsReady = true;
             if (pendingSay != null) { String s = pendingSay; pendingSay = null; speakNow(s); }
-        });
+        }, engine.isEmpty() ? null : engine);
         ex.submit(() -> {
             String phone = "";
             if (!test) { try { Thread.sleep(1500); } catch (InterruptedException ignored) { /* il registro chiamate si aggiorna con un attimo di ritardo */ } phone = lastNumber(); }

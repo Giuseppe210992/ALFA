@@ -11,5 +11,8 @@ final class Prefs {
     static String token(Context c) { return sp(c).getString("token", ""); }
     static boolean enabled(Context c) { return sp(c).getBoolean("enabled", true); }
     static String status(Context c) { return sp(c).getString("status", "riserva"); }
+    static String engine(Context c) { return sp(c).getString("engine", ""); }
+    static String voice(Context c) { return sp(c).getString("voice", ""); }
+    static float rate(Context c) { return sp(c).getFloat("rate", 1.0f); }
     static int minSeconds(Context c) { return sp(c).getInt("minSec", 10); }
 }
