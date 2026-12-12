@@ -36,7 +36,7 @@ PrivateTmp=true
 WantedBy=multi-user.target
 UNIT
 # Caddy: se esiste già una configurazione (es. giot.ai) la conservo e AGGIUNGO il sito, con copia di sicurezza
-if [ -s /etc/caddy/Caddyfile ] && ! grep -q "reverse_proxy 127.0.0.1:$PORT_APP" /etc/caddy/Caddyfile; then
+if [ -s /etc/caddy/Caddyfile ] && ! grep -qE "^${HOST//./\\.}[[:space:]]*(,|\{)" /etc/caddy/Caddyfile; then
   cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%s)"; printf '\n%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" >> /etc/caddy/Caddyfile
 elif [ ! -s /etc/caddy/Caddyfile ]; then printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" > /etc/caddy/Caddyfile; fi
 # aggiornamento automatico da GitHub (ogni 5 minuti), senza mai più toccare la VM
