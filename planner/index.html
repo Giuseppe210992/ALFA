@@ -315,6 +315,9 @@ input.switch:checked::after { left: 23px; }
     <p class="err" id="l-err" role="alert"></p>
     <div class="actions"><button class="btn" type="submit" id="l-go">Accedi</button></div>
   </form>
+  <details style="margin-top:1rem"><summary>Ho un token da titolare</summary>
+    <label for="l-tok">Token</label><input id="l-tok" type="password" autocomplete="off">
+    <div class="actions"><button type="button" class="btn alt" id="l-tok-go">Entra con il token</button></div></details>
 </dialog>
 
 <div id="toast" role="status" aria-live="polite" hidden></div>
@@ -822,6 +825,7 @@ $('login-form').addEventListener('submit', async (e) => {
     sync.token = j.token; localStorage.setItem(SYNC_KEY, j.token); $('l-pw').value = ''; $('login').close(); await syncNow(); go('planning');
   } catch (x) { err.textContent = 'Server non raggiungibile.'; } finally { $('l-go').disabled = false; }
 });
+$('l-tok-go').onclick = async () => { const t = $('l-tok').value.trim(); if (!t) return; sync.token = t; localStorage.setItem(SYNC_KEY, t); $('l-tok').value = ''; $('login').close(); await syncNow(); if (sync.state === 'auth') return; go('planning'); };
 async function logout() {
   if (!confirm('Uscire da questo dispositivo? I dati salvati sul telefono verranno cancellati.')) return;
   try { await api('POST', '/api/logout'); } catch (e) { /* offline: la sessione scade comunque */ }
@@ -835,18 +839,24 @@ async function renderCollab() {
   const me = await api('GET', '/api/me'); if (me.status !== 200 || me.json.role !== 'admin') { box.append(h('p', { class: 'muted' }, 'Solo il titolare può gestire collaboratori e agenti.')); return; }
   const usersBox = h('div', { id: 'users-box' });
   async function renderUsers() {
-    const r = await api('GET', '/api/users'), us = r.json || [], rl = { editor: 'gestore', staff: 'personale' }, st = { pending: 'in attesa', active: 'attivo', disabled: 'disattivato' };
+    const r = await api('GET', '/api/users'), us = r.json || [], rl = { admin: 'titolare', editor: 'gestore', staff: 'personale' }, st = { pending: 'in attesa', active: 'attivo', disabled: 'disattivato' };
     const act = (u, body, ok) => h('button', { type: 'button', class: 'act', onclick: async () => { await api('POST', '/api/users/' + u.id, body); await renderUsers(); syncNow(); } }, ok);
     usersBox.replaceChildren(h('div', { class: 'grp' }, 'Utenti (' + us.length + ')'), ...(us.length ? us.map((u) => h('div', { class: 'item', style: u.status === 'pending' ? 'border-left:4px solid var(--danger)' : '' },
       h('b', {}, u.name), h('span', { class: 'r muted' }, st[u.status] + (u.status === 'active' ? ' · ' + rl[u.role] : '')), h('span', { class: 'muted', style: 'grid-column:1/-1' }, u.email),
       h('span', { style: 'grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem' },
         ...(u.status === 'pending' ? [act(u, { action: 'approve', role: 'staff' }, 'Approva come personale'), act(u, { action: 'approve', role: 'editor' }, 'Approva come gestore')] : []),
-        ...(u.status === 'active' ? [act(u, { action: 'role', role: u.role === 'staff' ? 'editor' : 'staff' }, u.role === 'staff' ? 'Rendi gestore' : 'Rendi personale'), act(u, { action: 'logout' }, 'Esci dai dispositivi'), act(u, { action: 'disable' }, 'Disattiva')] : []),
+        ...(u.status === 'active' ? [...(u.role === 'admin' ? [] : [act(u, { action: 'role', role: u.role === 'staff' ? 'editor' : 'staff' }, u.role === 'staff' ? 'Rendi gestore' : 'Rendi personale')]), act(u, { action: 'logout' }, 'Esci dai dispositivi'), act(u, { action: 'disable' }, 'Disattiva')] : []),
         ...(u.status === 'disabled' ? [act(u, { action: 'enable' }, 'Riattiva')] : []),
         h('button', { type: 'button', class: 'act', onclick: async () => { const pw = prompt('Nuova password per ' + u.name + ' (minimo 10 caratteri):'); if (pw) { const x = await api('POST', '/api/users/' + u.id, { action: 'password', password: pw }); toast(x.status === 200 ? 'Password cambiata, sessioni chiuse.' : (x.json && x.json.error) || 'Errore'); } } }, 'Nuova password'),
         h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: async () => { if (confirm('Eliminare ' + u.name + '?')) { await api('DELETE', '/api/users/' + u.id); await renderUsers(); } } }, 'Elimina')))) : [h('div', { class: 'item muted' }, 'Nessuna richiesta. Chi vuole accedere usa "Richiedi accesso" dalla pagina di accesso.')]));
   }
-  renderUsers(); box.append(usersBox);
+  const uf = h('form', { class: 'pad', onsubmit: async (e) => { e.preventDefault(); const f = uf.elements; const r = await api('POST', '/api/users', { name: f.n.value, email: f.e.value, password: f.p.value, role: f.r.value });
+      if (r.status === 201) { uf.reset(); toast('Utente creato.'); renderUsers(); } else toast((r.json && r.json.error) || 'Errore'); } },
+    h('label', { for: 'un', style: 'margin-top:0' }, 'Crea utente (attivo subito)'), h('input', { id: 'un', name: 'n', placeholder: 'Nome e cognome', required: true, maxlength: '60' }),
+    h('input', { name: 'e', type: 'email', placeholder: 'Email', required: true, autocomplete: 'off' }), h('input', { name: 'p', type: 'password', placeholder: 'Password (minimo 10 caratteri)', required: true, minlength: '10', autocomplete: 'new-password' }),
+    h('select', { name: 'r', 'aria-label': 'Ruolo' }, h('option', { value: 'admin' }, 'Titolare (tutto)'), h('option', { value: 'editor' }, 'Gestore'), h('option', { value: 'staff' }, 'Personale (vista ridotta)')),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Crea utente')));
+  renderUsers(); box.append(usersBox, uf);
   const list = await api('GET', '/api/tokens'), origin = location.origin;
   const out = h('div', { id: 'collab-new' });
   const f = h('form', { onsubmit: async (e) => { e.preventDefault(); const r = await api('POST', '/api/tokens', { name: f.elements.n.value, role: f.elements.t.value }); if (r.status !== 201) { out.textContent = (r.json && r.json.error) || 'Errore'; return; }

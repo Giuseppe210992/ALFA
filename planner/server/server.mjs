@@ -365,6 +365,14 @@ const server = http.createServer(async (req, res) => {
       if (p.startsWith('/api/users')) {
         if (who.role !== 'admin') return send(res, 403, { error: 'Solo il titolare può gestire gli utenti.' });
         if (req.method === 'GET' && p === '/api/users') return send(res, 200, users.map(pubUser));
+        if (req.method === 'POST' && p === '/api/users') { // il titolare crea direttamente un utente attivo (anche un altro titolare)
+          let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
+          const email = String(b.email || '').trim().toLowerCase(), name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60), pw = String(b.password || ''), role = ['admin', 'editor', 'staff'].includes(b.role) ? b.role : 'staff';
+          if (!EMAIL_RE.test(email) || name.length < 2 || pw.length < 10 || pw.length > 200) return send(res, 400, { error: 'Controlla email, nome e password (minimo 10 caratteri).' });
+          if (users.some((u) => u.email === email)) return send(res, 409, { error: 'Esiste già un utente con questa email.' });
+          const salt = crypto.randomBytes(16), u = { id: crypto.randomUUID(), email, name, role, status: 'active', salt: salt.toString('hex'), hash: hashPw(pw, salt).toString('hex'), created: new Date().toISOString() };
+          users.push(u); saveUsers(); audit(who, 'crea utente ' + role, email); return send(res, 201, pubUser(u));
+        }
         const um = /^\/api\/users\/([\w-]+)$/.exec(p), u = um && users.find((x) => x.id === um[1]);
         if (!u) return send(res, 404, { error: 'Utente non trovato.' });
         if (req.method === 'DELETE') { dropSessions(u.id); users = users.filter((x) => x.id !== u.id); saveUsers(); audit(who, 'elimina utente', u.email); return send(res, 200, { ok: true }); }
