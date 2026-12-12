@@ -4,6 +4,8 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import tls from 'node:tls';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +18,10 @@ const OTA_INTERVAL_MIN = Number(process.env.OTA_INTERVAL_MIN || 15);
 const OTA_HOSTS = ['ical.booking.com', 'admin.booking.com', 'www.airbnb.com', 'www.airbnb.it', 'airbnb.com', 'airbnb.it', 'calendar.google.com',
   ...(process.env.OTA_HOSTS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean)];
 const MAX_BODY = 5 * 1024 * 1024;
+// Posta (opzionale): per Gmail serve una "password per app". Variabili in /etc/planner.env
+const SMTP = { host: process.env.SMTP_HOST || 'smtp.gmail.com', port: Number(process.env.SMTP_PORT || 465), secure: process.env.SMTP_SECURE !== '0',
+  user: process.env.SMTP_USER || '', pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''), from: process.env.MAIL_FROM || process.env.SMTP_USER || '',
+  notify: process.env.NOTIFY_TO || process.env.SMTP_USER || '', url: process.env.PUBLIC_URL || '' };
 
 if (ADMIN_TOKEN.length < 24) { console.error('ADMIN_TOKEN mancante o troppo corto (minimo 24 caratteri).'); process.exit(1); }
 fs.mkdirSync(path.join(DATA_DIR, 'backups'), { recursive: true });
@@ -60,6 +66,32 @@ function auth(req) {
   }
   return { role: t.role, name: t.name, id: t.id };
 }
+
+/* ---------- invio email (client SMTP minimo, nessuna dipendenza) ---------- */
+const clean = (v) => String(v).replace(/[\r\n]+/g, ' ').trim();
+function sendMail(to, subject, text) {
+  if (!SMTP.user || !SMTP.pass || !to) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const sock = SMTP.secure ? tls.connect({ host: SMTP.host, port: SMTP.port, servername: SMTP.host }) : net.connect({ host: SMTP.host, port: SMTP.port });
+    let buf = '', step = 0, done = false, wait = null;
+    const finish = (okk, why) => { if (done) return; done = true; clearTimeout(timer); try { sock.destroy(); } catch { /* chiuso */ } if (!okk) console.error('invio email fallito:', why); resolve(okk); };
+    const timer = setTimeout(() => finish(false, 'timeout'), 20000);
+    const msg = ['From: Planner Room&Relax <' + clean(SMTP.from) + '>', 'To: ' + clean(to), 'Subject: =?UTF-8?B?' + Buffer.from(clean(subject)).toString('base64') + '?=', 'Date: ' + new Date().toUTCString(),
+      'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: base64', '', Buffer.from(String(text)).toString('base64').replace(/(.{76})/g, '$1\r\n')].join('\r\n');
+    const plan = [ // [cosa mandare, codice atteso]
+      [null, '220'], ['EHLO planner', '250'], ['AUTH PLAIN ' + Buffer.from('\0' + SMTP.user + '\0' + SMTP.pass).toString('base64'), '235'],
+      ['MAIL FROM:<' + clean(SMTP.from) + '>', '250'], ['RCPT TO:<' + clean(to) + '>', '250'], ['DATA', '354'], [msg + '\r\n.', '250'], ['QUIT', '221']];
+    sock.setEncoding('utf8'); sock.on('error', (e) => finish(false, e.message));
+    sock.on('data', (d) => {
+      buf += d; const lines = buf.split('\r\n'); if (!/\r\n$/.test(buf)) return; buf = ''; const last = lines.filter(Boolean).pop() || '';
+      if (/^\d{3}-/.test(last)) { buf = lines.join('\r\n'); return; } // risposta su più righe, attendo la fine
+      if (!last.startsWith(plan[step][1])) return finish(false, 'risposta inattesa al passo ' + step + ': ' + last.slice(0, 60));
+      step++; if (step >= plan.length) return finish(true);
+      sock.write(plan[step][0] + '\r\n');
+    });
+  });
+}
+const appUrl = () => SMTP.url || '';
 
 /* ---------- utenti: password con scrypt, richieste di accredito, sessioni ---------- */
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
@@ -275,7 +307,7 @@ const server = http.createServer(async (req, res) => {
       const key = 'reg:' + fwd; if (limited(key)) return send(res, 429, { error: 'Troppi tentativi, riprova tra qualche minuto.' });
       (fails.get(key) || fails.set(key, []).get(key)).push(Date.now());
       let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
-      const email = String(b.email || '').trim().toLowerCase(), name = String(b.name || '').trim().slice(0, 60), pw = String(b.password || '');
+      const email = String(b.email || '').trim().toLowerCase(), name = String(b.name || '').replace(/\s+/g, ' ').trim().slice(0, 60), pw = String(b.password || '');
       if (!EMAIL_RE.test(email) || email.length > 200) return send(res, 400, { error: 'Email non valida.' });
       if (name.length < 2) return send(res, 400, { error: 'Scrivi nome e cognome.' });
       if (pw.length < 10 || pw.length > 200) return send(res, 400, { error: 'La password deve avere almeno 10 caratteri.' });
@@ -284,6 +316,7 @@ const server = http.createServer(async (req, res) => {
         const salt = crypto.randomBytes(16);
         users.push({ id: crypto.randomUUID(), email, name, role: 'staff', status: 'pending', salt: salt.toString('hex'), hash: hashPw(pw, salt).toString('hex'), created: new Date().toISOString() }); saveUsers();
         audit({ name: 'Sistema', role: 'sys' }, 'richiesta di accesso', name + ' <' + email + '>');
+        sendMail(SMTP.notify, 'Nuova richiesta di accesso al Planner', 'Richiesta di accesso da:\n' + name + ' <' + email + '>\n\nApprovala o rifiutala da Menu → Collaboratori e agenti' + (appUrl() ? '\n' + appUrl() : '') + '\n').catch(() => {});
       }
       return send(res, 202, { ok: true, message: 'Richiesta inviata. Riceverai l\'accesso quando il titolare l\'avrà approvata.' }); // stessa risposta anche se l'email esiste già
     }
@@ -337,7 +370,8 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'DELETE') { dropSessions(u.id); users = users.filter((x) => x.id !== u.id); saveUsers(); audit(who, 'elimina utente', u.email); return send(res, 200, { ok: true }); }
         if (req.method === 'POST') {
           let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
-          if (b.action === 'approve') { u.status = 'active'; if (['editor', 'staff'].includes(b.role)) u.role = b.role; }
+          if (b.action === 'approve') { u.status = 'active'; if (['editor', 'staff'].includes(b.role)) u.role = b.role;
+            sendMail(u.email, 'Accesso al Planner approvato', 'Ciao ' + u.name + ',\nla tua richiesta di accesso è stata approvata. Puoi entrare con la tua email e la password che hai scelto.' + (appUrl() ? '\n' + appUrl() : '') + '\n').catch(() => {}); }
           else if (b.action === 'disable') { u.status = 'disabled'; dropSessions(u.id); }
           else if (b.action === 'enable') u.status = 'active';
           else if (b.action === 'role' && ['editor', 'staff'].includes(b.role)) { u.role = b.role; dropSessions(u.id); }
