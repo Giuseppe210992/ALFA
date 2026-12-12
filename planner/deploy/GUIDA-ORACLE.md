@@ -22,3 +22,10 @@
 
 ## Sicurezza
 Un token agente espone dati degli ospiti: usa *sola lettura* quando basta e revoca ciò che non usi. Backup giornalieri in `/var/lib/planner/backups` (ultimi 14).
+
+## Se hai già un server con Caddy (es. giot.ai)
+Lo script non sovrascrive il Caddyfile: lo copia e aggiunge un sito. Usa un tuo sottodominio (record DNS A verso l'IP della VM):
+`sudo PLANNER_HOST=planner.roomandrelax.it bash alfa/planner/deploy/setup.sh` (porta interna 3100, cambiabile con `PLANNER_PORT`).
+
+## Collegamento a giot.ai (Impostazioni → Connettori → Aggiungi connettore)
+Nome `Planner`, indirizzo `https://<host>/mcp`, autenticazione *Chiave API (Authorization: Bearer)*, chiave = token *Agente AI* creato nel planner. Il planner deve essere raggiungibile da internet (è il server di giot.ai a chiamarlo).

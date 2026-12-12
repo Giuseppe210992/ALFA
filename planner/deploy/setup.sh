@@ -5,7 +5,8 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Esegui con sudo"; exit 1; }
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 APP=/opt/planner; DATA=/var/lib/planner
-IP="$(curl -fsS https://api.ipify.org)"; HOST="${IP//./-}.sslip.io"
+PORT_APP="${PLANNER_PORT:-3100}"
+if [ -n "${PLANNER_HOST:-}" ]; then HOST="$PLANNER_HOST"; else IP="$(curl -fsS https://api.ipify.org)"; HOST="${IP//./-}.sslip.io"; fi
 apt-get update -y; apt-get install -y curl ca-certificates debian-keyring debian-archive-keyring apt-transport-https gpg
 if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -; apt-get install -y nodejs; fi
@@ -24,7 +25,7 @@ After=network.target
 [Service]
 User=planner
 EnvironmentFile=/etc/planner.env
-Environment=PORT=3000 HOST=127.0.0.1 DATA_DIR=$DATA STATIC_DIR=$APP
+Environment=PORT=$PORT_APP HOST=127.0.0.1 DATA_DIR=$DATA STATIC_DIR=$APP
 ExecStart=/usr/bin/node $APP/server/server.mjs
 Restart=always
 NoNewPrivileges=true
@@ -34,12 +35,15 @@ PrivateTmp=true
 [Install]
 WantedBy=multi-user.target
 UNIT
-printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:3000\n}\n' "$HOST" > /etc/caddy/Caddyfile
+# Caddy: se esiste già una configurazione (es. giot.ai) la conservo e AGGIUNGO il sito, con copia di sicurezza
+if [ -s /etc/caddy/Caddyfile ] && ! grep -q "reverse_proxy 127.0.0.1:$PORT_APP" /etc/caddy/Caddyfile; then
+  cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%s)"; printf '\n%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" >> /etc/caddy/Caddyfile
+elif [ ! -s /etc/caddy/Caddyfile ]; then printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" > /etc/caddy/Caddyfile; fi
 # firewall del sistema (Oracle Ubuntu blocca 80/443 con iptables)
 if command -v iptables >/dev/null; then
   for p in 80 443; do iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || iptables -I INPUT 5 -p tcp --dport $p -j ACCEPT; done
   command -v netfilter-persistent >/dev/null && netfilter-persistent save || true; fi
-systemctl daemon-reload; systemctl enable --now planner; systemctl restart caddy
+systemctl daemon-reload; systemctl enable --now planner; caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy || systemctl restart caddy
 . /etc/planner.env
 echo; echo "FATTO. Apri sul telefono:"; echo "  https://$HOST/#t=$ADMIN_TOKEN"
 echo "Salva il link (contiene il token da titolare). MCP per gli agenti: https://$HOST/mcp"
