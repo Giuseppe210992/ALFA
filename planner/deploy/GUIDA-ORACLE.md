@@ -1,0 +1,24 @@
+# Planner su Oracle Cloud Free — guida da telefono
+
+> Stato: **non provato su un'istanza Oracle reale**. Server e app sono testati in locale.
+
+1. **Crea la VM** (console Oracle → Compute → Create instance): immagine *Ubuntu 22.04/24.04*, forma *Always Free* (VM.Standard.E2.1.Micro o Ampere A1), assegna IP pubblico, scarica/aggiungi la chiave SSH.
+2. **Apri le porte (1° livello)**: Networking → VCN → Security List → Add Ingress Rules: sorgente `0.0.0.0/0`, TCP, porte `80` e `443`.
+3. **Collegati via SSH** (da Android: Termius o la Cloud Shell di Oracle non basta, serve SSH verso la VM) e lancia:
+   ```
+   sudo apt-get install -y git
+   git clone -b claude/awesome-maxwell-satdjl https://github.com/giuseppe210992/alfa.git
+   sudo bash alfa/planner/deploy/setup.sh
+   ```
+   Lo script apre 80/443 anche nel firewall interno (2° livello), installa Node + Caddy (HTTPS automatico su `<ip>.sslip.io`) e stampa il link di accesso.
+4. **Apri il link** stampato sul telefono → "Aggiungi a schermata Home". Il token titolare resta in `/etc/planner.env`: non condividerlo.
+5. **Collaboratori e agenti**: menu → *Collaboratori e agenti*. Crea un accesso e copia link/token (mostrato una volta).
+
+## Collegare Claude / agenti (MCP)
+- URL: `https://<tuo-host>/mcp` — intestazione `Authorization: Bearer <token agente>`.
+- Claude: Impostazioni → Connettori → connettore personalizzato. Qualunque client MCP "streamable HTTP" funziona. Usa *Agente sola lettura* se deve solo consultare.
+- Strumenti: disponibilità, elenco/creazione/modifica/annullo prenotazioni, attività, costi, riepilogo finanze, sincronizza OTA. Gli agenti non cancellano mai: annullano. Tutto è nel *Registro Operazioni*.
+- `giot.ai`: non so cosa accetti; se supporta MCP remoto o chiamate HTTP con Bearer, usa gli stessi dati.
+
+## Sicurezza
+Un token agente espone dati degli ospiti: usa *sola lettura* quando basta e revoca ciò che non usi. Backup giornalieri in `/var/lib/planner/backups` (ultimi 14).
