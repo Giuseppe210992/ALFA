@@ -39,11 +39,33 @@ UNIT
 if [ -s /etc/caddy/Caddyfile ] && ! grep -q "reverse_proxy 127.0.0.1:$PORT_APP" /etc/caddy/Caddyfile; then
   cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak.$(date +%s)"; printf '\n%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" >> /etc/caddy/Caddyfile
 elif [ ! -s /etc/caddy/Caddyfile ]; then printf '%s {\n  encode gzip\n  reverse_proxy 127.0.0.1:%s\n}\n' "$HOST" "$PORT_APP" > /etc/caddy/Caddyfile; fi
+# aggiornamento automatico da GitHub (ogni 5 minuti), senza mai più toccare la VM
+BRANCH_NOW="$(git -C "$REPO_DIR" rev-parse --abbrev-ref HEAD 2>/dev/null || echo claude/awesome-maxwell-satdjl)"
+ORIGIN="$(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo https://github.com/giuseppe210992/alfa.git)"
+[ -d /opt/planner-src/.git ] || git clone -q --branch "$BRANCH_NOW" "$ORIGIN" /opt/planner-src
+[ -f /etc/planner-deploy.env ] || echo "BRANCH=$BRANCH_NOW" > /etc/planner-deploy.env
+cat > /etc/systemd/system/planner-update.service <<UNIT2
+[Unit]
+Description=Aggiornamento Planner da GitHub
+After=network-online.target
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/planner-src/planner/deploy/autoupdate.sh
+UNIT2
+cat > /etc/systemd/system/planner-update.timer <<UNIT3
+[Unit]
+Description=Controlla ogni 5 minuti se ci sono aggiornamenti del Planner
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+[Install]
+WantedBy=timers.target
+UNIT3
 # firewall del sistema (Oracle Ubuntu blocca 80/443 con iptables)
 if command -v iptables >/dev/null; then
   for p in 80 443; do iptables -C INPUT -p tcp --dport $p -j ACCEPT 2>/dev/null || iptables -I INPUT 5 -p tcp --dport $p -j ACCEPT; done
   command -v netfilter-persistent >/dev/null && netfilter-persistent save || true; fi
-systemctl daemon-reload; systemctl enable --now planner; caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy || systemctl restart caddy
+systemctl daemon-reload; systemctl enable --now planner; systemctl enable --now planner-update.timer; caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy || systemctl restart caddy
 . /etc/planner.env
 echo; echo "FATTO. Apri sul telefono:"; echo "  https://$HOST/#t=$ADMIN_TOKEN"
 echo "Salva il link (contiene il token da titolare). MCP per gli agenti: https://$HOST/mcp"

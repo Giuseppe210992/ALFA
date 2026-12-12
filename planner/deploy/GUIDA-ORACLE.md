@@ -29,3 +29,9 @@ Lo script non sovrascrive il Caddyfile: lo copia e aggiunge un sito. Usa un tuo 
 
 ## Collegamento a giot.ai (Impostazioni → Connettori → Aggiungi connettore)
 Nome `Planner`, indirizzo `https://<host>/mcp`, autenticazione *Chiave API (Authorization: Bearer)*, chiave = token *Agente AI* creato nel planner. Il planner deve essere raggiungibile da internet (è il server di giot.ai a chiamarlo).
+
+## Aggiornamenti automatici da GitHub
+Dopo l'installazione (`setup.sh`) la VM controlla GitHub ogni 5 minuti (`planner-update.timer`). Se il ramo seguito (file `/etc/planner-deploy.env`, variabile `BRANCH`) ha novità sul planner: controlla la sintassi, copia i file, riavvia e verifica `/healthz`; se non risponde torna alla versione precedente. Dati, utenti, impostazioni e Caddy non vengono toccati.
+- Stato: `systemctl list-timers planner-update.timer` · log: `journalctl -u planner-update -n 20`.
+- Cambiare ramo: modifica `BRANCH=` in `/etc/planner-deploy.env`.
+- Chi può scrivere sul ramo seguito dal server decide cosa gira sulla VM: tieni protetto l'account GitHub.
