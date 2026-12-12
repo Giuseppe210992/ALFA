@@ -2,168 +2,195 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#424242">
 <title>Planner Room&amp;Relax</title>
 <style>
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f6f4ef, #14181a);
-  --card: light-dark(#ffffff, #1e2427);
-  --ink: light-dark(#1b2528, #e9efef);
-  --muted: light-dark(#5d6b6f, #9db0b4);
-  --line: light-dark(#dcd8cd, #33403f);
-  --brand: light-dark(#0f766e, #2dd4bf);
-  --brand-ink: light-dark(#ffffff, #06201d);
-  --danger: light-dark(#b42318, #ff8a80);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bar: #424242; --bar-ink: #ffffff; --bar-dim: #9e9e9e;
+  --bg: light-dark(#ffffff, #1b1b1b);
+  --alt: light-dark(#f2f2f2, #262626);
+  --ink: light-dark(#212121, #eeeeee);
+  --muted: light-dark(#757575, #a8a8a8);
+  --line: light-dark(#e0e0e0, #3a3a3a);
+  --accent: #4caf50; --today: #ec407a; --sunday: #ffeb3b;
+  --danger: light-dark(#c62828, #ff8a80);
+  font-family: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.4; padding-bottom: 76px; }
-header { padding: .8rem 1rem; display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-h1 { font-size: 1.1rem; margin: 0; }
-h2 { font-size: 1rem; margin: 1rem 0 .4rem; }
-main { padding: 0 .75rem 1rem; max-width: 1100px; margin: 0 auto; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); line-height: 1.35; overflow: hidden; }
+#app { display: flex; flex-direction: column; height: 100dvh; }
 button, input, select, textarea { font: inherit; color: inherit; }
-button { background: var(--card); border: 1px solid var(--line); border-radius: .6rem; padding: .55rem .8rem; min-height: 44px; cursor: pointer; }
-button.primary { background: var(--brand); color: var(--brand-ink); border-color: transparent; font-weight: 600; }
-button.danger { color: var(--danger); }
-button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
-input, select, textarea { background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .5rem .6rem; min-height: 44px; width: 100%; }
-label { display: block; font-size: .85rem; color: var(--muted); margin-top: .6rem; }
-label.inline { display: flex; align-items: center; gap: .5rem; color: var(--ink); }
-label.inline input { width: auto; min-height: 0; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .8rem; margin-bottom: .7rem; }
-.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; }
-.row > * { flex: 1 1 auto; }
-.muted { color: var(--muted); font-size: .85rem; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
-nav.tabs { position: fixed; inset: auto 0 0 0; display: grid; grid-template-columns: repeat(5, 1fr); background: var(--card); border-top: 1px solid var(--line); z-index: 5; }
-nav.tabs button { border: 0; border-radius: 0; background: none; font-size: .78rem; min-height: 60px; }
-nav.tabs button[aria-current="page"] { color: var(--brand); font-weight: 700; box-shadow: inset 0 3px 0 var(--brand); }
-section[hidden] { display: none; }
-.plan-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: .8rem; background: var(--card); }
-table.plan { border-collapse: collapse; min-width: 100%; table-layout: fixed; }
-table.plan th, table.plan td { border: 1px solid var(--line); text-align: center; font-size: .72rem; height: 46px; min-width: 34px; padding: 0; }
-table.plan th.room { position: sticky; left: 0; z-index: 2; background: var(--card); min-width: 92px; max-width: 92px; text-align: left; padding: 0 .4rem; font-size: .78rem; }
-table.plan thead th { height: 40px; background: var(--card); }
-table.plan th.we, table.plan td.we { background-image: linear-gradient(light-dark(#0001, #fff1), light-dark(#0001, #fff1)); }
-table.plan th.tod { color: var(--brand); text-decoration: underline; }
-td.free { cursor: pointer; }
-td.occ { color: #fff; font-weight: 600; cursor: pointer; text-align: left; padding: 0 .3rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 1px #0006; }
-td.occ.unpaid { background-image: repeating-linear-gradient(135deg, #0000 0 6px, #ffffff33 6px 12px); }
-.c0 { background-color: #0f766e; } .c1 { background-color: #b45309; } .c2 { background-color: #6d28d9; }
-.c3 { background-color: #be123c; } .c4 { background-color: #1d4ed8; } .c5 { background-color: #4d7c0f; }
-ul.list { list-style: none; margin: 0; padding: 0; }
-ul.list li { border-top: 1px solid var(--line); padding: .55rem 0; display: flex; gap: .5rem; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-ul.list li:first-child { border-top: 0; }
-.pill { font-size: .72rem; border: 1px solid var(--line); border-radius: 99px; padding: .1rem .5rem; color: var(--muted); }
-.pill.warn { color: var(--danger); border-color: var(--danger); }
-.kpi { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
-.kpi div { background: var(--card); border: 1px solid var(--line); border-radius: .8rem; padding: .6rem; }
-.kpi b { display: block; font-size: 1.15rem; }
-a.act { display: inline-block; padding: .5rem .7rem; border: 1px solid var(--line); border-radius: .6rem; text-decoration: none; color: var(--brand); min-height: 44px; }
-dialog { border: 1px solid var(--line); border-radius: 1rem; background: var(--card); color: var(--ink); width: min(520px, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); padding: 1rem; }
-dialog:modal { overscroll-behavior: contain; }
-dialog::backdrop { background: #0008; overflow: hidden; overscroll-behavior: contain; }
-dialog h1 { font-size: 1.1rem; margin: 0 0 .3rem; }
-.err { color: var(--danger); min-height: 1.3em; margin: .5rem 0 0; font-size: .9rem; }
-.actions { display: flex; gap: .5rem; margin-top: .8rem; flex-wrap: wrap; }
+button { background: none; border: 0; cursor: pointer; min-height: 44px; min-width: 44px; padding: 0 .7rem; }
+:focus-visible { outline: 3px solid #29b6f6; outline-offset: -3px; }
+header.top { background: var(--bar); color: var(--bar-ink); display: flex; align-items: center; gap: .3rem; padding: .3rem .4rem; min-height: 56px; }
+header.top h1 { flex: 1; font-size: 1.15rem; font-weight: 500; margin: 0; }
+header.top button { color: var(--bar-ink); font-size: 1.4rem; }
+.tabs2 { background: var(--bar); display: flex; }
+.tabs2[hidden] { display: none; }
+.tabs2 button { flex: 1; color: var(--bar-dim); font-size: .85rem; letter-spacing: .04em; min-height: 46px; border-bottom: 3px solid transparent; text-transform: uppercase; }
+.tabs2 button[aria-current="true"] { color: var(--bar-ink); border-bottom-color: var(--bar-ink); font-weight: 600; }
+#screens { flex: 1; min-height: 0; position: relative; }
+section.screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: auto; }
+section.screen[hidden] { display: none; }
+.pad { padding: .8rem; }
+.monthnav { display: flex; align-items: center; justify-content: space-between; padding: .2rem .5rem; }
+.monthnav strong { font-weight: 400; font-size: 1.5rem; }
+.monthnav button { font-size: 1.5rem; }
+.pills { display: flex; gap: .3rem; justify-content: center; padding: .3rem; overflow-x: auto; }
+.pill-b { border-radius: 99px; padding: 0 .9rem; min-height: 36px; color: var(--muted); }
+.pill-b[aria-pressed="true"] { background: var(--bar); color: #fff; }
+.tlwrap { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.tl { display: grid; grid-template-columns: 92px repeat(var(--n), minmax(110px, 1fr)); grid-auto-rows: 42px; min-width: 100%; }
+.tl > .rh, .tl > .corner { position: sticky; top: 0; z-index: 4; background: var(--bg); border-bottom: 1px solid var(--line); font-size: .8rem; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 .2rem; overflow: hidden; }
+.tl > .corner { left: 0; z-index: 5; }
+.tl .day { grid-column: 1; position: sticky; left: 0; z-index: 3; background: var(--alt); border-bottom: 1px solid var(--bg); display: flex; align-items: center; justify-content: center; font-size: .72rem; color: var(--muted); letter-spacing: .02em; }
+.tl .day.sun { background: var(--sunday); color: #000; }
+.tl .day.today { background: var(--today); color: #fff; font-weight: 600; }
+.tl .cell { border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 0; min-height: 0; min-width: 0; padding: 0; }
+.tl .cell:hover { background: var(--alt); }
+.tl .bar { z-index: 2; margin: 0 2px; padding: .15rem .3rem; color: #fff; font-size: .72rem; font-weight: 500; text-align: left; line-height: 1.15; overflow: hidden; border-radius: 2px; min-height: 0; display: block; align-self: stretch; }
+.bar.u { background-image: repeating-linear-gradient(135deg, #0000 0 7px, #ffffff40 7px 14px); }
+.c0 { background-color: #00bcd4; color: #002b30 !important; } .c1 { background-color: #2962ff; } .c2 { background-color: #7b1fa2; }
+.c3 { background-color: #ef6c00; } .c4 { background-color: #2e7d32; } .c5 { background-color: #c62828; }
+.foot { background: var(--bar); color: #fff; }
+.foot > button { width: 100%; display: flex; justify-content: space-between; align-items: center; color: #fff; min-height: 48px; padding: 0 1rem; font-size: .9rem; }
+.foot .more { padding: .4rem 1rem .7rem; font-size: .85rem; color: #e0e0e0; }
+.fab { position: fixed; right: 1rem; bottom: 4.2rem; width: 56px; height: 56px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 2rem; line-height: 1; box-shadow: 0 3px 8px #0006; z-index: 6; }
+.fab[hidden] { display: none; }
+.grp { background: var(--alt); text-align: center; padding: .7rem; color: var(--muted); font-size: 1.05rem; }
+.item { padding: .6rem 1rem; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: .1rem .6rem; font-size: .9rem; }
+.item b { font-size: 1.05rem; }
+.item .k { color: var(--muted); font-size: .72rem; margin-right: .6rem; }
+.item .r { text-align: right; }
+.badge { background: var(--accent); color: #fff; border-radius: 99px; padding: .05rem .6rem; font-size: .72rem; }
+.badge.warn { background: var(--danger); }
+.act { display: inline-block; padding: .5rem .7rem; color: #0277bd; text-decoration: none; min-height: 44px; }
+.btn { background: var(--accent); color: #fff; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; border-radius: 2px; }
+.btn.alt { background: var(--alt); color: var(--ink); }
+.btn.danger { background: none; color: var(--danger); }
+label { display: block; font-size: .8rem; color: var(--muted); margin-top: .7rem; }
+label.inline { display: flex; align-items: center; gap: .5rem; color: var(--ink); font-size: .95rem; }
+label.inline input { width: 22px; height: 22px; }
+input, select, textarea { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--muted); padding: .5rem .1rem; min-height: 44px; border-radius: 0; }
+select { background: var(--bg); }
+input[type=checkbox] { width: auto; min-height: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+.err { color: var(--danger); min-height: 1.3em; margin: .4rem 0 0; font-size: .9rem; }
+.actions { display: flex; gap: .5rem; margin-top: .9rem; flex-wrap: wrap; }
 .actions > * { flex: 1 1 auto; }
-.banner { border-left: 4px solid var(--brand); }
+.muted { color: var(--muted); font-size: .85rem; }
+.row2 { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .7rem 1rem; border-bottom: 1px solid var(--line); }
+.table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.table td, .table th { border-bottom: 1px solid var(--line); padding: .55rem .8rem; text-align: right; }
+.table td:first-child, .table th:first-child { text-align: left; }
+.chart { width: 100%; height: auto; }
+.donut { display: block; margin: .5rem auto; width: min(80vw, 300px); }
+.legend { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; font-size: .85rem; margin-bottom: .6rem; }
+.sw { display: inline-block; width: .8rem; height: .8rem; border-radius: 2px; margin-right: .3rem; vertical-align: -1px; }
+dialog { border: 0; padding: 0; background: var(--bg); color: var(--ink); }
+dialog:modal { overscroll-behavior: contain; }
+dialog::backdrop { background: #0007; overflow: hidden; overscroll-behavior: contain; }
+#drawer { margin: 0; height: 100dvh; max-height: 100dvh; width: min(84vw, 330px); }
+#drawer .acct { background: var(--bar); color: #fff; padding: 1rem; }
+#drawer .acct b { display: block; }
+#drawer .scroll { overflow: auto; height: calc(100dvh - 76px); }
+#drawer h2 { font-size: .85rem; margin: 0; padding: .9rem 1rem .4rem; border-top: 1px solid var(--line); }
+#drawer .mi { display: flex; width: 100%; text-align: left; align-items: center; padding: 0 1rem; min-height: 48px; color: var(--muted); font-size: .95rem; }
+#drawer .mi:hover { background: var(--alt); }
+#bdlg { width: min(520px, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); border-radius: 4px; padding: 1rem; margin: auto; }
+#bdlg h1 { font-size: 1.15rem; margin: 0 0 .2rem; font-weight: 500; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }
 </style>
 </head>
 <body>
-<header>
-  <h1>Planner Room&amp;Relax</h1>
-  <span class="muted" id="today-label"></span>
-</header>
+<div id="app">
+  <header class="top">
+    <button type="button" id="menu-btn" aria-label="Apri menu">☰</button>
+    <button type="button" id="back-btn" aria-label="Indietro" hidden>←</button>
+    <h1 id="title">Planner</h1>
+    <button type="button" id="search-btn" aria-label="Cerca">⌕</button>
+  </header>
+  <div class="tabs2" id="maintabs">
+    <button type="button" data-main="planning">Planning</button>
+    <button type="button" data-main="attivita">Attività</button>
+  </div>
+  <div id="screens">
+    <section class="screen" id="s-planning" aria-label="Planning">
+      <div class="monthnav"><button type="button" id="prev" aria-label="Mese precedente">‹</button><strong id="month-label" aria-live="polite"></strong><button type="button" id="next" aria-label="Mese successivo">›</button></div>
+      <div class="tlwrap" id="tlwrap"><div class="tl" id="tl"></div></div>
+      <div class="foot"><button type="button" id="foot-btn" aria-expanded="false"><span id="foot-text"></span><span aria-hidden="true">⌄</span></button><div class="more" id="foot-more" hidden></div></div>
+    </section>
 
-<main>
-  <section id="tab-planning" aria-label="Planning">
-    <div class="row">
-      <button type="button" id="prev" aria-label="Mese precedente">‹</button>
-      <strong id="month-label" aria-live="polite" style="text-align:center"></strong>
-      <button type="button" id="next" aria-label="Mese successivo">›</button>
-      <button type="button" id="goto-today">Oggi</button>
-      <button type="button" class="primary" id="new-booking">+ Prenotazione</button>
-    </div>
-    <p class="muted">Tocca una cella libera per prenotare, una barra colorata per modificare. Barra a strisce = saldo da incassare.</p>
-    <div class="plan-wrap"><table class="plan" id="plan"></table></div>
-  </section>
+    <section class="screen" id="s-attivita" aria-label="Attività" hidden>
+      <div class="monthnav"><button type="button" id="aprev" aria-label="Giorno precedente">‹</button><strong id="alabel" style="font-size:1.2rem"></strong><button type="button" id="anext" aria-label="Giorno successivo">›</button></div>
+      <div id="attivita"></div>
+    </section>
 
-  <section id="tab-oggi" aria-label="Oggi" hidden>
-    <div id="oggi"></div>
-  </section>
+    <section class="screen" id="s-lista" aria-label="Lista prenotazioni" hidden>
+      <div class="pad" style="padding-bottom:0"><label for="q" style="margin-top:0">Cerca per ospite, telefono, note</label><input id="q" type="search"></div>
+      <div class="monthnav" style="justify-content:center"><strong id="lyear" style="font-size:1.4rem"></strong></div>
+      <div class="pills" id="lpills"></div>
+      <div id="blist"></div>
+    </section>
 
-  <section id="tab-prenotazioni" aria-label="Prenotazioni" hidden>
-    <label for="q">Cerca per ospite, telefono o note</label>
-    <input id="q" type="search" placeholder="Es. Rossi">
-    <label class="inline"><input type="checkbox" id="only-future" checked> Solo da oggi in poi</label>
-    <div class="card" style="margin-top:.7rem"><ul class="list" id="blist"></ul></div>
-  </section>
+    <section class="screen" id="s-clienti" aria-label="Clienti" hidden><div id="clienti"></div></section>
 
-  <section id="tab-conti" aria-label="Conti" hidden>
-    <div class="row">
-      <button type="button" id="fprev" aria-label="Mese precedente">‹</button>
-      <strong id="fmonth" style="text-align:center"></strong>
-      <button type="button" id="fnext" aria-label="Mese successivo">›</button>
-    </div>
-    <div class="kpi" id="kpi" style="margin-top:.6rem"></div>
-    <h2>Costi del mese</h2>
-    <form id="cost-form" class="card">
-      <div class="grid2">
-        <div><label for="cdate">Data</label><input id="cdate" type="date" required></div>
-        <div><label for="camt">Importo (€)</label><input id="camt" type="number" min="0" step="0.01" inputmode="decimal" required></div>
+    <section class="screen" id="s-stanze" aria-label="Stanze" hidden>
+      <div id="stanze"></div>
+      <form id="room-form" class="pad"><div class="grid2"><div><label for="rn">Nuova stanza</label><input id="rn" required></div><div><label for="rp">Struttura</label><input id="rp" value="Room&amp;Relax"></div></div><div class="actions"><button class="btn" type="submit">Aggiungi stanza</button></div></form>
+    </section>
+
+    <section class="screen" id="s-prezzi" aria-label="Prezzi" hidden>
+      <div class="pad"><p class="muted">Prezzo a notte per camera, per mese. Serve al calcolo automatico del totale.</p><div id="prezzi" class="grid2"></div></div>
+    </section>
+
+    <section class="screen" id="s-finanze" aria-label="Finanze" hidden>
+      <div class="tabs2"><button type="button" data-fin="entrate">Entrate</button><button type="button" data-fin="uscite">Uscite</button><button type="button" data-fin="andamento">Andamento</button></div>
+      <div id="fin"></div>
+    </section>
+
+    <section class="screen" id="s-statota" aria-label="Statistiche canali" hidden>
+      <div class="monthnav"><button type="button" id="oprev" aria-label="Mese precedente">‹</button><strong id="olabel"></strong><button type="button" id="onext" aria-label="Mese successivo">›</button></div>
+      <div id="ota"></div>
+      <div class="tabs2" style="margin-top:auto"><button type="button" data-ota="volumi">Volumi</button><button type="button" data-ota="ricavi">Ricavi</button><button type="button" data-ota="commissioni">Commissioni</button></div>
+    </section>
+
+    <section class="screen" id="s-canali" aria-label="Canali OTA" hidden>
+      <div class="pad">
+        <p class="muted">Importa un file .ics scaricato da Booking o Airbnb, oppure esporta le tue prenotazioni come .ics (senza nomi degli ospiti) per bloccare le date altrove. L'aggiornamento automatico richiede un indirizzo online e non è incluso.</p>
+        <label for="ical-room">Camera</label><select id="ical-room"></select>
+        <div class="actions"><button type="button" class="btn" id="ical-import">Importa .ics</button><button type="button" class="btn alt" id="ical-export">Esporta .ics</button></div>
+        <input type="file" id="ical-file" accept=".ics,text/calendar" hidden>
+        <p class="muted" id="ical-msg" role="status"></p>
+        <label for="comm">Commissione canali OTA (%)</label><input id="comm" type="number" min="0" max="100" step="0.1" inputmode="decimal">
       </div>
-      <label for="cdesc">Descrizione</label><input id="cdesc" required placeholder="Es. Lavanderia">
-      <div class="actions"><button class="primary" type="submit">Aggiungi costo</button></div>
-    </form>
-    <div class="card"><ul class="list" id="clist"></ul></div>
-  </section>
+    </section>
 
-  <section id="tab-altro" aria-label="Altro" hidden>
-    <div class="card">
-      <h2 style="margin-top:0">Esporta</h2>
-      <div class="actions">
-        <button type="button" data-exp="prenotazioni">Prenotazioni CSV</button>
-        <button type="button" data-exp="clienti">Clienti CSV</button>
-        <button type="button" data-exp="finanze">Finanze CSV</button>
+    <section class="screen" id="s-impostazioni" aria-label="Impostazioni" hidden>
+      <div class="pad">
+        <label for="theme">Tema</label>
+        <select id="theme"><option value="auto">Automatico</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select>
+        <h2 style="font-size:1rem;margin:1.4rem 0 .2rem">Copia di sicurezza</h2>
+        <p class="muted">I dati restano solo su questo dispositivo. Fai spesso una copia.</p>
+        <div class="actions"><button type="button" class="btn" id="bk-export">Scarica copia</button><button type="button" class="btn alt" id="bk-import">Ripristina</button></div>
+        <input type="file" id="bk-file" accept=".json,application/json" hidden>
+        <p class="muted" id="bk-msg" role="status"></p>
       </div>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">Calendario iCal</h2>
-      <p class="muted">Importa un file .ics scaricato da Booking/Airbnb, oppure esporta le tue prenotazioni come .ics (senza nomi degli ospiti) per bloccare le date altrove.</p>
-      <label for="ical-room">Camera</label><select id="ical-room"></select>
-      <div class="actions">
-        <button type="button" id="ical-import">Importa .ics…</button>
-        <button type="button" id="ical-export">Esporta .ics</button>
-      </div>
-      <input type="file" id="ical-file" accept=".ics,text/calendar" hidden>
-      <p class="muted" id="ical-msg" role="status"></p>
-    </div>
-    <div class="card">
-      <h2 style="margin-top:0">Copia di sicurezza</h2>
-      <p class="muted">I dati restano solo su questo dispositivo. Fai spesso una copia.</p>
-      <div class="actions">
-        <button type="button" id="bk-export">Scarica copia (.json)</button>
-        <button type="button" id="bk-import">Ripristina…</button>
-      </div>
-      <input type="file" id="bk-file" accept=".json,application/json" hidden>
-      <p class="muted" id="bk-msg" role="status"></p>
-    </div>
-  </section>
-</main>
+    </section>
+  </div>
+</div>
+<button type="button" class="fab" id="fab" aria-label="Nuova prenotazione">+</button>
 
-<nav class="tabs" aria-label="Sezioni">
-  <button type="button" data-tab="planning">Planning</button>
-  <button type="button" data-tab="oggi">Oggi</button>
-  <button type="button" data-tab="prenotazioni">Prenotazioni</button>
-  <button type="button" data-tab="conti">Conti</button>
-  <button type="button" data-tab="altro">Altro</button>
-</nav>
+<dialog id="drawer" aria-label="Menu" closedby="any">
+  <div class="acct"><b>Room&amp;Relax</b><span style="color:#ccc;font-size:.85rem">Planner camere</span></div>
+  <div class="scroll" id="drawer-items"></div>
+</dialog>
 
 <dialog id="bdlg" aria-labelledby="bdlg-title" closedby="any">
   <form id="bform" method="dialog" novalidate>
@@ -183,27 +210,27 @@ dialog h1 { font-size: 1.1rem; margin: 0 0 .3rem; }
       <div><label for="f-total">Totale (€)</label><input id="f-total" type="number" min="0" step="0.01" inputmode="decimal"></div>
       <div><label for="f-dep">Acconto (€)</label><input id="f-dep" type="number" min="0" step="0.01" inputmode="decimal"></div>
     </div>
-    <button type="button" id="f-calc" style="margin-top:.4rem">Calcola totale dalle tariffe</button>
+    <button type="button" id="f-calc" class="btn alt" style="margin-top:.5rem">Calcola totale dai prezzi</button>
     <label class="inline"><input type="checkbox" id="f-paid"> Saldo incassato</label>
     <div class="grid2">
       <div><label for="f-src">Provenienza</label>
         <select id="f-src"><option>Diretto</option><option>Booking</option><option>Airbnb</option><option>Altro</option></select></div>
       <div><label for="f-color">Colore</label>
-        <select id="f-color"><option value="0">Verde</option><option value="1">Ambra</option><option value="2">Viola</option><option value="3">Rosso</option><option value="4">Blu</option><option value="5">Oliva</option></select></div>
+        <select id="f-color"><option value="0">Azzurro</option><option value="1">Blu</option><option value="2">Viola</option><option value="3">Arancio</option><option value="4">Verde</option><option value="5">Rosso</option></select></div>
     </div>
     <label for="f-notes">Note</label><textarea id="f-notes" rows="2"></textarea>
     <p class="err" id="f-err" role="alert"></p>
     <div class="actions">
-      <button type="submit" class="primary" value="save">Salva</button>
-      <button type="button" id="f-del" class="danger" hidden>Elimina</button>
-      <button type="button" id="f-cancel" command="close" commandfor="bdlg">Annulla</button>
+      <button type="submit" class="btn" value="save">Salva</button>
+      <button type="button" id="f-del" class="btn danger" hidden>Elimina</button>
+      <button type="button" class="btn alt" command="close" commandfor="bdlg">Annulla</button>
     </div>
   </form>
 </dialog>
 
 <script>
 'use strict';
-/* ---------- date helpers (tutte in UTC su stringhe YYYY-MM-DD, niente fusi orari) ---------- */
+/* ---------- date (UTC su stringhe YYYY-MM-DD: niente problemi di fuso orario) ---------- */
 const pad = (n) => String(n).padStart(2, '0');
 const iso = (d) => d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -215,105 +242,133 @@ const nextMonth = (s) => { const d = parse(monthStart(s)); d.setUTCMonth(d.getUT
 const prevMonth = (s) => { const d = parse(monthStart(s)); d.setUTCMonth(d.getUTCMonth() - 1); return iso(d); };
 const eur = (n) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n || 0);
 const fmtDay = (s) => new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(parse(s));
-const monthName = (s) => new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parse(s));
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+const monthName = (s) => cap(new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(parse(s)));
+const monthOnly = (s) => cap(new Intl.DateTimeFormat('it-IT', { month: 'long', timeZone: 'UTC' }).format(parse(s)));
+const DOW3 = ['DOM', 'LUN', 'MAR', 'MER', 'GIO', 'VEN', 'SAB'], MON3 = ['GEN', 'FEB', 'MAR', 'APR', 'MAG', 'GIU', 'LUG', 'AGO', 'SET', 'OTT', 'NOV', 'DIC'];
+const dayLabel = (s) => { const d = parse(s); return DOW3[d.getUTCDay()] + ' ' + d.getUTCDate() + ' - ' + MON3[d.getUTCMonth()]; };
+const longDay = (s) => cap(new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(parse(s)).replace(',', ''));
 const overlaps = (a, b) => a.from < b.to && b.from < a.to;
 
 /* ---------- dati ---------- */
 const KEY = 'rr-planner-v1';
-const RATES = { 1: 40, 2: 40, 3: 40, 4: 50, 5: 55, 6: 65, 7: 80, 8: 100, 9: 65, 10: 50, 11: 40, 12: 40 };
+const BASE_RATES = { 1: 40, 2: 40, 3: 40, 4: 50, 5: 55, 6: 65, 7: 80, 8: 100, 9: 65, 10: 50, 11: 40, 12: 40 };
 const DEFAULT_ROOMS = [
   { id: 'tripla-classic', name: 'Tripla Classic', prop: 'Room&Relax' },
-  { id: 'camera-203', name: 'Camera 203', prop: 'Scauri' },
-  { id: 'camera-201', name: 'Camera 201', prop: 'Scauri' },
+  { id: 'camera-203', name: '203', prop: 'Scauri' },
+  { id: 'camera-201', name: '201', prop: 'Scauri' },
 ];
+const OTA = ['Booking', 'Airbnb'];
 let db = load();
 function load() {
-  try { const r = JSON.parse(localStorage.getItem(KEY)); if (r && Array.isArray(r.bookings)) return r; } catch (e) { /* dati assenti o corrotti */ }
-  return { rooms: DEFAULT_ROOMS, bookings: [], costs: [], tasks: [] };
+  let r = null;
+  try { r = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* assenti o corrotti */ }
+  if (!r || !Array.isArray(r.bookings)) r = { rooms: DEFAULT_ROOMS, bookings: [], costs: [], tasks: [] };
+  r.rates = r.rates || {}; r.settings = Object.assign({ theme: 'auto', commission: 0 }, r.settings);
+  r.costs = r.costs || []; r.tasks = r.tasks || [];
+  return r;
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const roomName = (id) => (db.rooms.find((r) => r.id === id) || { name: id }).name;
+const rateFor = (roomId, month) => { const v = db.rates[roomId + ':' + month]; return typeof v === 'number' && v >= 0 ? v : BASE_RATES[month]; };
 const $ = (id) => document.getElementById(id);
+const owed = (b) => (b.paid ? 0 : Math.max(0, (Number(b.total) || 0) - (Number(b.deposit) || 0)));
 
-/* ---------- DOM helper sicuro: i testi passano sempre da textContent ---------- */
+/* DOM helper sicuro: ogni testo passa da textContent */
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (v === true) el.setAttribute(k, '');
     else if (v !== false && v != null) el.setAttribute(k, v);
   }
-  for (const kid of kids.flat()) if (kid != null) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
   return el;
 }
 
 /* ---------- navigazione ---------- */
-let tab = 'planning', view = monthStart(todayStr()), fview = monthStart(todayStr());
-function show(t) {
-  tab = t;
-  for (const s of document.querySelectorAll('main > section')) s.hidden = s.id !== 'tab-' + t;
-  for (const b of document.querySelectorAll('nav.tabs button')) { if (b.dataset.tab === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }
+const TITLES = { lista: 'Lista Prenotazioni', clienti: 'Clienti', stanze: 'Stanze', prezzi: 'Prezzi', finanze: 'Finanze', statota: 'Statistiche Canali', canali: 'Canali OTA', impostazioni: 'Impostazioni' };
+let screen = 'planning', view = monthStart(todayStr()), fview = monthStart(todayStr()), oview = monthStart(todayStr()), lview = monthStart(todayStr()), aday = todayStr(), fin = 'entrate', otaTab = 'volumi';
+function go(s) {
+  screen = s;
+  const isMain = s === 'planning' || s === 'attivita';
+  for (const sec of document.querySelectorAll('#screens > section')) sec.hidden = sec.id !== 's-' + s;
+  $('maintabs').hidden = !isMain; $('menu-btn').hidden = !isMain; $('back-btn').hidden = isMain;
+  $('title').textContent = isMain ? 'Planner - ' + longDay(todayStr()) : TITLES[s];
+  for (const b of document.querySelectorAll('#maintabs button')) b.setAttribute('aria-current', String(b.dataset.main === s));
+  $('fab').hidden = !(s === 'planning' || s === 'lista');
   render();
 }
-document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.tab)));
+document.querySelectorAll('#maintabs button').forEach((b) => b.addEventListener('click', () => go(b.dataset.main)));
+$('back-btn').onclick = () => go('planning');
+$('search-btn').onclick = () => { go('lista'); $('q').focus(); };
+$('fab').onclick = () => openBooking(null, { from: todayStr() });
 
-/* ---------- planning ---------- */
+const MENU = [
+  ['Impostazioni', [['Impostazioni', 'impostazioni']]],
+  ['Canali OTA', [['Gestione Canali OTA', 'canali'], ['Statistiche Canali OTA', 'statota']]],
+  ['Gestione', [['Prenotazioni', 'lista'], ['Clienti', 'clienti'], ['Stanze', 'stanze'], ['Prezzi', 'prezzi']]],
+  ['Finanze', [['Finanze', 'finanze'], ['Gestione Costi', 'costi']]],
+  ['Esportazioni', [['Esporta Finanze', 'x:finanze'], ['Esporta Prenotazioni', 'x:prenotazioni'], ['Esporta Clienti', 'x:clienti']]],
+];
+$('drawer-items').append(...MENU.flatMap(([t, items]) => [h('h2', {}, t), ...items.map(([label, target]) => h('button', { type: 'button', class: 'mi', onclick: () => {
+  $('drawer').close();
+  if (target.startsWith('x:')) exportCsv(target.slice(2)); else if (target === 'costi') { fin = 'uscite'; go('finanze'); } else go(target);
+} }, label))]));
+$('menu-btn').onclick = () => $('drawer').showModal();
+
+/* ---------- planning (giorni in verticale, camere in colonna) ---------- */
+function dlgClosedByFallback(dlg) {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  const outside = (e) => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  let down = false;
+  dlg.addEventListener('pointerdown', (e) => { down = outside(e); });
+  dlg.addEventListener('pointerup', (e) => { if (down && outside(e)) dlg.close(); });
+}
 function renderPlan() {
   $('month-label').textContent = monthName(view);
-  const days = nightsBetween(view, nextMonth(view));
-  const end = nextMonth(view), t = todayStr();
-  const table = $('plan');
-  table.replaceChildren();
-  const head = h('tr', {}, h('th', { class: 'room', scope: 'col' }, 'Camera'));
+  const days = nightsBetween(view, nextMonth(view)), end = nextMonth(view), t = todayStr(), rooms = db.rooms;
+  const tl = $('tl'); tl.replaceChildren(); tl.style.setProperty('--n', rooms.length);
+  tl.append(h('div', { class: 'corner' }));
+  rooms.forEach((r, ci) => tl.append(h('div', { class: 'rh', style: 'grid-column:' + (ci + 2) + ';grid-row:1' }, r.name)));
   for (let i = 0; i < days; i++) {
     const d = addDays(view, i), dow = parse(d).getUTCDay();
-    head.append(h('th', { scope: 'col', class: (dow === 0 || dow === 6 ? 'we ' : '') + (d === t ? 'tod' : '') },
-      String(i + 1), h('br'), 'DLMMGVS'[dow]));
+    tl.append(h('div', { class: 'day' + (d === t ? ' today' : dow === 0 ? ' sun' : ''), style: 'grid-row:' + (i + 2) }, dayLabel(d)));
+    rooms.forEach((r, ci) => tl.append(h('button', { type: 'button', class: 'cell', style: 'grid-column:' + (ci + 2) + ';grid-row:' + (i + 2),
+      'aria-label': 'Libero ' + d + ' ' + r.name, onclick: () => openBooking(null, { roomId: r.id, from: d }) })));
   }
-  table.append(h('thead', {}, head));
-  const body = h('tbody');
-  for (const room of db.rooms) {
-    const tr = h('tr', {}, h('th', { class: 'room', scope: 'row' }, room.name));
-    const mine = db.bookings.filter((b) => b.roomId === room.id);
-    let i = 0;
-    while (i < days) {
-      const d = addDays(view, i);
-      const b = mine.find((x) => x.from <= d && d < x.to);
-      if (b) {
-        const stop = b.to < end ? b.to : end;
-        const span = nightsBetween(d, stop);
-        const owes = !b.paid && (Number(b.total) || 0) > 0;
-        tr.append(h('td', { class: 'occ c' + (b.color || 0) + (owes ? ' unpaid' : ''), colspan: span, title: b.guest + ' · ' + fmtDay(b.from) + '–' + fmtDay(b.to), tabindex: 0, role: 'button',
-          'aria-label': b.guest + ', ' + roomName(b.roomId) + ', dal ' + b.from + ' al ' + b.to,
-          onclick: () => openBooking(b), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBooking(b); } } }, b.guest));
-        i += span;
-      } else {
-        const dow = parse(d).getUTCDay();
-        tr.append(h('td', { class: 'free' + (dow === 0 || dow === 6 ? ' we' : ''), tabindex: 0, role: 'button', 'aria-label': 'Libero ' + d + ' ' + room.name,
-          onclick: () => openBooking(null, { roomId: room.id, from: d }), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBooking(null, { roomId: room.id, from: d }); } } }));
-        i++;
-      }
-    }
-    body.append(tr);
+  for (const b of db.bookings) {
+    const ci = rooms.findIndex((r) => r.id === b.roomId); if (ci < 0) continue;
+    const a = b.from > view ? b.from : view, z = b.to < end ? b.to : end;
+    if (z <= a) continue;
+    const owes = !b.paid && (Number(b.total) || 0) > 0;
+    tl.append(h('button', { type: 'button', class: 'bar c' + (b.color || 0) + (owes ? ' u' : ''), style: 'grid-column:' + (ci + 2) + ';grid-row:' + (nightsBetween(view, a) + 2) + '/span ' + nightsBetween(a, z),
+      'aria-label': b.guest + ', ' + roomName(b.roomId) + ', dal ' + b.from + ' al ' + b.to, title: b.guest + ' · ' + fmtDay(b.from) + '–' + fmtDay(b.to), onclick: () => openBooking(b) }, b.guest));
   }
-  table.append(body);
-  const tod = table.querySelector('th.tod'), wrap = table.parentElement;
-  wrap.scrollLeft = tod ? Math.max(0, tod.offsetLeft - 100) : 0;
+  const tr = view === monthStart(t) ? nightsBetween(view, t) : 0;
+  $('tlwrap').scrollTop = Math.max(0, tr * 42 - 42);
+  const st = monthStats(view);
+  $('foot-text').textContent = monthOnly(view) + ', ' + st.count + ' prenotazion' + (st.count === 1 ? 'e' : 'i') + ', ' + st.nights + ' Notti Riservate';
+  $('foot-more').replaceChildren(...rooms.map((r) => h('div', {}, r.name + ': ' + (st.perRoom[r.id] || 0) + ' notti')), h('div', {}, 'Ricavi del mese: ' + eur(monthRevenue(view).rev)));
+}
+function monthStats(m0) {
+  const m1 = nextMonth(m0); let count = 0, nights = 0; const perRoom = {};
+  for (const b of db.bookings) { const a = b.from > m0 ? b.from : m0, z = b.to < m1 ? b.to : m1; if (z > a) { count++; const k = nightsBetween(a, z); nights += k; perRoom[b.roomId] = (perRoom[b.roomId] || 0) + k; } }
+  return { count, nights, perRoom };
 }
 $('prev').onclick = () => { view = prevMonth(view); renderPlan(); };
 $('next').onclick = () => { view = nextMonth(view); renderPlan(); };
-$('goto-today').onclick = () => { view = monthStart(todayStr()); renderPlan(); };
-$('new-booking').onclick = () => openBooking(null, { from: todayStr() });
+$('foot-btn').onclick = () => { const m = $('foot-more'); m.hidden = !m.hidden; $('foot-btn').setAttribute('aria-expanded', String(!m.hidden)); };
 
 /* ---------- finestra prenotazione ---------- */
 const dlg = $('bdlg'), form = $('bform');
 let editing = null;
 function fillRooms(sel) { sel.replaceChildren(...db.rooms.map((r) => h('option', { value: r.id }, r.name + ' (' + r.prop + ')'))); }
 function openBooking(b, preset) {
-  editing = b;
-  fillRooms($('f-room'));
+  editing = b; fillRooms($('f-room'));
   $('bdlg-title').textContent = b ? 'Modifica prenotazione' : 'Nuova prenotazione';
   const v = b || { roomId: (preset && preset.roomId) || db.rooms[0].id, from: preset.from, to: addDays(preset.from, 1), guest: '', phone: '', email: '', pax: 2, total: '', deposit: '', paid: false, source: 'Diretto', color: 0, notes: '' };
   $('f-room').value = v.roomId; $('f-from').value = v.from; $('f-to').value = v.to; $('f-guest').value = v.guest;
@@ -324,118 +379,178 @@ function openBooking(b, preset) {
   dlg.showModal();
 }
 $('f-calc').onclick = () => {
-  const a = $('f-from').value, z = $('f-to').value;
+  const a = $('f-from').value, z = $('f-to').value, room = $('f-room').value;
   if (!a || !z || z <= a) { $('f-err').textContent = 'Imposta prima arrivo e partenza validi.'; return; }
-  let tot = 0; for (let d = a; d < z; d = addDays(d, 1)) tot += RATES[Number(d.slice(5, 7))];
+  let tot = 0; for (let d = a; d < z; d = addDays(d, 1)) tot += rateFor(room, Number(d.slice(5, 7)));
   $('f-total').value = tot; $('f-err').textContent = '';
 };
 form.addEventListener('submit', (e) => {
-  const rec = {
-    id: editing ? editing.id : uid(), roomId: $('f-room').value, from: $('f-from').value, to: $('f-to').value,
-    guest: $('f-guest').value.trim(), phone: $('f-phone').value.trim(), email: $('f-email').value.trim(),
-    pax: Number($('f-pax').value) || 1, total: Number($('f-total').value) || 0, deposit: Number($('f-dep').value) || 0,
-    paid: $('f-paid').checked, source: $('f-src').value, color: Number($('f-color').value), notes: $('f-notes').value.trim(),
-    uid: editing && editing.uid ? editing.uid : undefined,
-  };
+  const rec = { id: editing ? editing.id : uid(), roomId: $('f-room').value, from: $('f-from').value, to: $('f-to').value, guest: $('f-guest').value.trim(),
+    phone: $('f-phone').value.trim(), email: $('f-email').value.trim(), pax: Number($('f-pax').value) || 1, total: Number($('f-total').value) || 0, deposit: Number($('f-dep').value) || 0,
+    paid: $('f-paid').checked, source: $('f-src').value, color: Number($('f-color').value), notes: $('f-notes').value.trim(), uid: editing && editing.uid ? editing.uid : undefined };
   let err = '';
   if (!rec.guest) err = 'Inserisci il nome dell\'ospite.';
   else if (!rec.from || !rec.to) err = 'Inserisci arrivo e partenza.';
   else if (rec.to <= rec.from) err = 'La partenza deve essere dopo l\'arrivo.';
   else if (rec.deposit > rec.total && rec.total > 0) err = 'L\'acconto supera il totale.';
-  else {
-    const clash = db.bookings.find((x) => x.id !== rec.id && x.roomId === rec.roomId && overlaps(x, rec));
-    if (clash) err = 'Date già occupate in ' + roomName(rec.roomId) + ' da ' + clash.guest + ' (' + fmtDay(clash.from) + '–' + fmtDay(clash.to) + ').';
-  }
+  else { const clash = db.bookings.find((x) => x.id !== rec.id && x.roomId === rec.roomId && overlaps(x, rec)); if (clash) err = 'Date già occupate in ' + roomName(rec.roomId) + ' da ' + clash.guest + ' (' + fmtDay(clash.from) + '–' + fmtDay(clash.to) + ').'; }
   if (err) { e.preventDefault(); $('f-err').textContent = err; return; }
-  db.bookings = db.bookings.filter((x) => x.id !== rec.id).concat(rec);
-  save(); render();
+  db.bookings = db.bookings.filter((x) => x.id !== rec.id).concat(rec); save(); render();
 });
-$('f-del').onclick = () => {
-  if (!editing || !confirm('Eliminare la prenotazione di ' + editing.guest + '?')) return;
-  db.bookings = db.bookings.filter((x) => x.id !== editing.id); save(); dlg.close(); render();
-};
+$('f-del').onclick = () => { if (!editing || !confirm('Eliminare la prenotazione di ' + editing.guest + '?')) return; db.bookings = db.bookings.filter((x) => x.id !== editing.id); save(); dlg.close(); render(); };
 dlg.addEventListener('close', () => { dlg.returnValue = ''; });
-/* fallback per closedby (Safari): chiudi toccando fuori, solo se pressione e rilascio sono fuori */
-if (!('closedBy' in HTMLDialogElement.prototype)) {
-  const outside = (e) => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
-  let down = false;
-  dlg.addEventListener('pointerdown', (e) => { down = outside(e); });
-  dlg.addEventListener('pointerup', (e) => { if (down && outside(e)) dlg.close(); });
-}
+dlgClosedByFallback(dlg); dlgClosedByFallback($('drawer'));
 
-/* ---------- oggi ---------- */
-const owed = (b) => (b.paid ? 0 : Math.max(0, (Number(b.total) || 0) - (Number(b.deposit) || 0)));
+/* ---------- attività ---------- */
 function contactLinks(b) {
-  const out = [];
-  const tel = (b.phone || '').replace(/[^\d+]/g, '');
-  if (tel) { out.push(h('a', { class: 'act', href: 'tel:' + tel }, 'Chiama')); out.push(h('a', { class: 'act', href: 'https://wa.me/' + tel.replace(/^\+/, ''), rel: 'noopener', target: '_blank' }, 'WhatsApp')); }
+  const tel = (b.phone || '').replace(/[^\d+]/g, ''), out = [];
+  if (tel) out.push(h('a', { class: 'act', href: 'tel:' + tel }, 'Chiama'), h('a', { class: 'act', href: 'https://wa.me/' + tel.replace(/^\+/, ''), rel: 'noopener', target: '_blank' }, 'WhatsApp'));
   return out;
 }
-function bookingItem(b, extra) {
-  return h('li', {}, h('div', {}, h('strong', {}, b.guest), ' ', h('span', { class: 'muted' }, roomName(b.roomId) + ' · ' + fmtDay(b.from) + '–' + fmtDay(b.to) + ' · ' + b.pax + ' pers.'),
-    extra || null, owed(b) > 0 ? h('div', { class: 'pill warn' }, 'Da incassare ' + eur(owed(b))) : null),
-    h('div', { class: 'row', style: 'flex:0 0 auto' }, contactLinks(b), h('button', { type: 'button', onclick: () => openBooking(b) }, 'Apri')));
+function stayItem(b) {
+  return h('div', { class: 'item' }, h('b', {}, roomName(b.roomId)), h('span', { class: 'r' }, b.guest),
+    h('span', {}, h('span', { class: 'k' }, 'Da:'), dayLabel(b.from)), h('span', { class: 'r muted' }, b.pax + ' pers.'),
+    h('span', {}, h('span', { class: 'k' }, 'A:'), dayLabel(b.to)), h('span', { class: 'r' }, owed(b) > 0 ? h('span', { class: 'badge warn' }, 'Da incassare ' + eur(owed(b))) : ''),
+    h('span', { style: 'grid-column:1/-1' }, contactLinks(b), h('button', { type: 'button', class: 'act', onclick: () => openBooking(b) }, 'Apri')));
 }
-function renderOggi() {
-  const t = todayStr(), root = $('oggi');
-  root.replaceChildren();
-  const arr = db.bookings.filter((b) => b.from === t), dep = db.bookings.filter((b) => b.to === t);
-  const inh = db.bookings.filter((b) => b.from < t && b.to > t);
-  const tomorrow = db.bookings.filter((b) => b.from === addDays(t, 1));
-  const sec = (title, list, empty) => h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, title + ' (' + list.length + ')'),
-    list.length ? h('ul', { class: 'list' }, list.map((b) => bookingItem(b))) : h('p', { class: 'muted' }, empty));
-  const due = db.bookings.filter((b) => b.to <= addDays(t, 1) && b.to >= t && owed(b) > 0);
-  if (due.length) root.append(h('div', { class: 'card banner' }, h('strong', {}, 'Promemoria saldi: '), due.map((b) => b.guest + ' ' + eur(owed(b))).join(' · ')));
-  root.append(sec('Arrivi oggi', arr, 'Nessun arrivo.'), sec('Partenze oggi', dep, 'Nessuna partenza.'),
-    sec('In casa', inh, 'Nessun ospite in casa.'), sec('Arrivi di domani', tomorrow, 'Nessun arrivo domani.'));
+function renderAttivita() {
+  const t = aday; $('alabel').textContent = longDay(t) + (t === todayStr() ? ' (Oggi)' : '');
+  const root = $('attivita'); root.replaceChildren();
+  const arr = db.bookings.filter((b) => b.from === t), dep = db.bookings.filter((b) => b.to === t), inh = db.bookings.filter((b) => b.from < t && b.to > t);
+  const sec = (title, list, empty) => [h('div', { class: 'grp' }, title + ' (' + list.length + ')'), ...(list.length ? list.map(stayItem) : [h('div', { class: 'item muted' }, empty)])];
+  const due = db.bookings.filter((b) => b.to >= t && b.to <= addDays(t, 1) && owed(b) > 0);
+  if (due.length) root.append(h('div', { class: 'item', style: 'border-left:4px solid var(--danger)' }, h('b', {}, 'Promemoria saldi'), h('span', { class: 'r' }, due.map((b) => b.guest + ' ' + eur(owed(b))).join(' · '))));
+  root.append(...sec('Arrivi', arr, 'Nessun arrivo.'), ...sec('Partenze', dep, 'Nessuna partenza.'), ...sec('In casa', inh, 'Nessun ospite in casa.'));
   const tasks = db.tasks.filter((x) => x.date === t);
-  const tf = h('form', { class: 'row', onsubmit: (e) => { e.preventDefault(); const i = tf.elements.t; if (!i.value.trim()) return; db.tasks.push({ id: uid(), date: t, text: i.value.trim(), done: false }); save(); renderOggi(); } },
-    h('input', { name: 't', 'aria-label': 'Nuova attività', placeholder: 'Es. Cambio lenzuola camera 203', style: 'flex:3 1 12rem' }), h('button', { class: 'primary', type: 'submit' }, 'Aggiungi'));
-  root.append(h('div', { class: 'card' }, h('h2', { style: 'margin-top:0' }, 'Attività del giorno'),
-    h('ul', { class: 'list' }, tasks.map((x) => h('li', {}, h('label', { class: 'inline' }, h('input', { type: 'checkbox', checked: x.done, onchange: (e) => { x.done = e.target.checked; save(); } }), x.text),
-      h('button', { type: 'button', class: 'danger', 'aria-label': 'Elimina attività ' + x.text, onclick: () => { db.tasks = db.tasks.filter((y) => y.id !== x.id); save(); renderOggi(); } }, '✕')))), tf));
+  const tf = h('form', { class: 'pad', onsubmit: (e) => { e.preventDefault(); const i = tf.elements.t; if (!i.value.trim()) return; db.tasks.push({ id: uid(), date: t, text: i.value.trim(), done: false }); save(); renderAttivita(); } },
+    h('label', { for: 'ntask', style: 'margin-top:0' }, 'Nuova attività'), h('input', { id: 'ntask', name: 't', placeholder: 'Es. Cambio lenzuola camera 203' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Aggiungi')));
+  root.append(h('div', { class: 'grp' }, 'Attività del giorno (' + tasks.length + ')'),
+    ...tasks.map((x) => h('div', { class: 'row2' }, h('label', { class: 'inline', style: 'margin:0' }, h('input', { type: 'checkbox', checked: x.done, onchange: (e) => { x.done = e.target.checked; save(); } }), x.text),
+      h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', 'aria-label': 'Elimina attività ' + x.text, onclick: () => { db.tasks = db.tasks.filter((y) => y.id !== x.id); save(); renderAttivita(); } }, '✕'))), tf);
+}
+$('aprev').onclick = () => { aday = addDays(aday, -1); renderAttivita(); };
+$('anext').onclick = () => { aday = addDays(aday, 1); renderAttivita(); };
+
+/* ---------- lista prenotazioni ---------- */
+function renderLista() {
+  $('lyear').textContent = lview.slice(0, 4);
+  const sel = lview.slice(0, 7), q = $('q').value.trim().toLowerCase(), t = todayStr();
+  $('lpills').replaceChildren(...Array.from({ length: 12 }, (_, i) => { const m = lview.slice(0, 4) + '-' + pad(i + 1) + '-01';
+    return h('button', { type: 'button', class: 'pill-b', 'aria-pressed': String(m.slice(0, 7) === sel), onclick: () => { lview = m; renderLista(); } }, monthOnly(m).slice(0, 3)); }));
+  const cur = $('lpills').querySelector('[aria-pressed="true"]'); if (cur) cur.scrollIntoView({ inline: 'center', block: 'nearest' });
+  const list = db.bookings.filter((b) => (q ? (b.guest + ' ' + b.phone + ' ' + b.email + ' ' + b.notes).toLowerCase().includes(q) : (b.from.slice(0, 7) === sel))).sort((a, b) => a.from.localeCompare(b.from));
+  const out = []; let last = '';
+  for (const b of list) {
+    if (b.from !== last) { last = b.from; out.push(h('div', { class: 'grp' }, longDay(b.from) + (b.from === t ? ' (Oggi)' : ''))); }
+    out.push(h('div', { class: 'item' }, h('b', {}, roomName(b.roomId)), h('span', { class: 'r' }, b.from <= t && b.to > t ? h('span', { class: 'badge' }, 'in corso') : ''),
+      h('span', {}, h('span', { class: 'k' }, 'Da:'), dayLabel(b.from)), h('span', { class: 'r' }, b.guest),
+      h('span', {}, h('span', { class: 'k' }, 'A:'), dayLabel(b.to)), h('span', { class: 'r muted' }, 'Tot. notti: ' + nightsBetween(b.from, b.to)),
+      h('span', { class: 'muted', style: 'grid-column:1/-1' }, b.source + (b.notes ? ' · ' + b.notes : '') + (owed(b) > 0 ? ' · da incassare ' + eur(owed(b)) : '')),
+      h('span', { style: 'grid-column:1/-1' }, contactLinks(b), h('button', { type: 'button', class: 'act', onclick: () => openBooking(b) }, 'Apri'))));
+  }
+  $('blist').replaceChildren(...(out.length ? out : [h('div', { class: 'item muted' }, 'Nessuna prenotazione.')]));
+}
+$('q').addEventListener('input', renderLista);
+
+/* ---------- clienti / stanze / prezzi ---------- */
+function customers() {
+  const m = new Map();
+  for (const b of db.bookings) { const k = (b.phone || b.email || b.guest).toLowerCase(); const c = m.get(k) || { guest: b.guest, phone: b.phone, email: b.email, stays: 0, spent: 0, last: '' }; c.stays++; c.spent += Number(b.total) || 0; if (b.from > c.last) c.last = b.from; m.set(k, c); }
+  return [...m.values()].sort((a, b) => a.guest.localeCompare(b.guest));
+}
+function renderClienti() {
+  const l = customers();
+  $('clienti').replaceChildren(...(l.length ? l.map((c) => h('div', { class: 'item' }, h('b', {}, c.guest), h('span', { class: 'r' }, eur(c.spent)),
+    h('span', { class: 'muted' }, c.stays + ' soggiorn' + (c.stays === 1 ? 'o' : 'i') + ' · ultimo ' + fmtDay(c.last)), h('span', {}), h('span', { style: 'grid-column:1/-1' }, contactLinks(c)))) : [h('div', { class: 'item muted' }, 'Nessun cliente.')]));
+}
+function renderStanze() {
+  $('stanze').replaceChildren(...db.rooms.map((r) => h('div', { class: 'row2' }, h('span', {}, h('b', {}, r.name), ' ', h('span', { class: 'muted' }, r.prop)),
+    h('span', {}, h('button', { type: 'button', class: 'act', onclick: () => { const n = prompt('Nome stanza', r.name); if (n && n.trim()) { r.name = n.trim(); save(); renderStanze(); } } }, 'Rinomina'),
+      h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: () => {
+        if (db.bookings.some((b) => b.roomId === r.id)) { alert('La stanza ha prenotazioni: eliminale prima.'); return; }
+        if (db.rooms.length > 1 && confirm('Eliminare ' + r.name + '?')) { db.rooms = db.rooms.filter((x) => x.id !== r.id); save(); renderStanze(); } } }, 'Elimina')))));
+}
+$('room-form').addEventListener('submit', (e) => { e.preventDefault(); const n = $('rn').value.trim(); if (!n) return; db.rooms.push({ id: 'r-' + uid().slice(0, 8), name: n, prop: $('rp').value.trim() || 'Room&Relax' }); save(); $('rn').value = ''; renderStanze(); });
+function renderPrezzi() {
+  const box = $('prezzi'); box.replaceChildren();
+  for (const r of db.rooms) for (let m = 1; m <= 12; m++) {
+    const id = 'p-' + r.id + '-' + m;
+    box.append(h('div', {}, h('label', { for: id }, r.name + ' · ' + monthOnly('2026-' + pad(m) + '-01')),
+      h('input', { id, type: 'number', min: '0', step: '1', inputmode: 'decimal', value: String(rateFor(r.id, m)), onchange: (e) => { if (e.target.value === '') delete db.rates[r.id + ':' + m]; else db.rates[r.id + ':' + m] = Number(e.target.value); save(); } })));
+  }
 }
 
-/* ---------- elenco prenotazioni ---------- */
-function renderList() {
-  const q = $('q').value.trim().toLowerCase(), fut = $('only-future').checked, t = todayStr();
-  const list = db.bookings.filter((b) => (!fut || b.to >= t) && (!q || (b.guest + ' ' + b.phone + ' ' + b.email + ' ' + b.notes).toLowerCase().includes(q)))
-    .sort((a, b) => a.from.localeCompare(b.from));
-  $('blist').replaceChildren(...(list.length ? list.map((b) => bookingItem(b, h('div', { class: 'muted' }, b.source + (b.notes ? ' · ' + b.notes : '')))) : [h('li', { class: 'muted' }, 'Nessuna prenotazione.')]));
-}
-$('q').addEventListener('input', renderList); $('only-future').addEventListener('change', renderList);
-
-/* ---------- conti ---------- */
+/* ---------- finanze ---------- */
 function monthRevenue(m0) {
   const m1 = nextMonth(m0); let rev = 0, nts = 0;
-  for (const b of db.bookings) {
-    const n = nightsBetween(b.from, b.to), a = b.from > m0 ? b.from : m0, z = b.to < m1 ? b.to : m1;
-    if (z > a) { const k = nightsBetween(a, z); nts += k; rev += (Number(b.total) || 0) * k / n; }
-  }
+  for (const b of db.bookings) { const n = nightsBetween(b.from, b.to), a = b.from > m0 ? b.from : m0, z = b.to < m1 ? b.to : m1; if (z > a) { const k = nightsBetween(a, z); nts += k; rev += (Number(b.total) || 0) * k / n; } }
   return { rev, nts };
 }
-function renderConti() {
-  $('fmonth').textContent = monthName(fview);
-  const m1 = nextMonth(fview), { rev, nts } = monthRevenue(fview);
-  const costs = db.costs.filter((c) => c.date >= fview && c.date < m1).sort((a, b) => a.date.localeCompare(b.date));
-  const tc = costs.reduce((s, c) => s + c.amount, 0);
-  const days = nightsBetween(fview, m1), occ = nts / (days * db.rooms.length) * 100;
-  const out = db.bookings.filter((b) => b.to >= fview && b.from < m1).reduce((s, b) => s + owed(b), 0);
-  const kp = (l, v) => h('div', {}, h('span', { class: 'muted' }, l), h('b', {}, v));
-  $('kpi').replaceChildren(kp('Ricavi (per notti del mese)', eur(rev)), kp('Costi', eur(tc)), kp('Utile', eur(rev - tc)), kp('Occupazione', occ.toFixed(0) + '% (' + nts + ' notti)'), kp('Saldi da incassare', eur(out)));
-  $('clist').replaceChildren(...(costs.length ? costs.map((c) => h('li', {}, h('span', {}, fmtDay(c.date) + ' · ' + c.desc), h('span', {}, eur(c.amount), ' ',
-    h('button', { type: 'button', class: 'danger', 'aria-label': 'Elimina costo ' + c.desc, onclick: () => { db.costs = db.costs.filter((x) => x.id !== c.id); save(); renderConti(); } }, '✕')))) : [h('li', { class: 'muted' }, 'Nessun costo nel mese.')]));
-  if (!$('cdate').value) $('cdate').value = todayStr();
+const monthCosts = (m0) => db.costs.filter((c) => c.date >= m0 && c.date < nextMonth(m0));
+const PALETTE = ['#2962ff', '#4caf50', '#ef6c00', '#7b1fa2', '#00bcd4', '#c62828'];
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (t, a, tx) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (tx != null) e.textContent = tx; return e; };
+function donut(parts, centerText) {
+  const tot = parts.reduce((s, p) => s + p.v, 0), svg = mk('svg', { viewBox: '0 0 200 200', class: 'donut', role: 'img' });
+  svg.setAttribute('aria-label', parts.length ? parts.map((p) => p.l + ' ' + (p.v / tot * 100).toFixed(1) + '%').join(', ') : 'Nessun dato');
+  if (!tot) svg.append(mk('circle', { cx: 100, cy: 100, r: 70, fill: 'none', stroke: '#9e9e9e55', 'stroke-width': 28 }));
+  let off = 0;
+  for (const p of parts) { const f = p.v / tot * 100; svg.append(mk('circle', { cx: 100, cy: 100, r: 70, fill: 'none', stroke: p.c, 'stroke-width': 28, pathLength: 100, 'stroke-dasharray': f + ' ' + (100 - f), 'stroke-dashoffset': -off, transform: 'rotate(-90 100 100)' })); off += f; }
+  svg.append(mk('text', { x: 100, y: 105, 'text-anchor': 'middle', 'font-size': 14, fill: 'currentColor' }, centerText));
+  return svg;
 }
-$('fprev').onclick = () => { fview = prevMonth(fview); renderConti(); };
-$('fnext').onclick = () => { fview = nextMonth(fview); renderConti(); };
-$('cost-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const amt = Number($('camt').value);
-  if (!(amt > 0) || !$('cdesc').value.trim() || !$('cdate').value) return;
-  db.costs.push({ id: uid(), date: $('cdate').value, amount: amt, desc: $('cdesc').value.trim() }); save();
-  $('camt').value = ''; $('cdesc').value = ''; renderConti();
-});
+const legend = (parts) => h('div', { class: 'legend' }, parts.map((p) => h('span', {}, h('i', { class: 'sw', style: 'background:' + p.c }), p.l)));
+function sourceParts(m0, key) {
+  const m1 = nextMonth(m0), map = {};
+  for (const b of db.bookings) if (b.from >= m0 && b.from < m1) { const s = b.source || 'Diretto'; map[s] = (map[s] || 0) + (key === 'volumi' ? 1 : (Number(b.total) || 0) * (key === 'commissioni' ? (OTA.includes(s) ? db.settings.commission / 100 : 0) : 1)); }
+  return Object.entries(map).map(([l, v], i) => ({ l, v, c: PALETTE[i % PALETTE.length], show: key === 'volumi' ? String(v) : eur(v) })).filter((p) => p.v > 0);
+}
+function renderFinanze() {
+  document.querySelectorAll('#s-finanze .tabs2 button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.fin === fin)));
+  const root = $('fin'); root.replaceChildren();
+  const nav = (label) => h('div', { class: 'monthnav' }, h('button', { type: 'button', 'aria-label': 'Mese precedente', onclick: () => { fview = prevMonth(fview); renderFinanze(); } }, '‹'), h('strong', {}, label), h('button', { type: 'button', 'aria-label': 'Mese successivo', onclick: () => { fview = nextMonth(fview); renderFinanze(); } }, '›'));
+  if (fin === 'entrate') {
+    const { rev, nts } = monthRevenue(fview), costs = monthCosts(fview).reduce((s, c) => s + c.amount, 0), days = nightsBetween(fview, nextMonth(fview));
+    const parts = sourceParts(fview, 'ricavi'), out = db.bookings.filter((b) => b.to >= fview && b.from < nextMonth(fview)).reduce((s, b) => s + owed(b), 0);
+    root.append(nav(monthName(fview)), donut(parts, eur(rev)), legend(parts), h('table', { class: 'table' }, h('tbody', {},
+      [['Ricavi (per notti del mese)', eur(rev)], ['Costi', eur(costs)], ['Utile', eur(rev - costs)], ['Notti occupate', String(nts)], ['Occupazione', (nts / (days * db.rooms.length) * 100).toFixed(0) + '%'], ['Saldi da incassare', eur(out)]].map(([a, b]) => h('tr', {}, h('td', {}, a), h('td', {}, b))))));
+  } else if (fin === 'uscite') {
+    const list = monthCosts(fview).sort((a, b) => a.date.localeCompare(b.date)), tot = list.reduce((s, c) => s + c.amount, 0);
+    const f = h('form', { class: 'pad', onsubmit: (e) => { e.preventDefault(); const amt = Number($('camt').value); if (!(amt > 0) || !$('cdesc').value.trim() || !$('cdate').value) return;
+      db.costs.push({ id: uid(), date: $('cdate').value, amount: amt, desc: $('cdesc').value.trim() }); save(); renderFinanze(); } },
+      h('div', { class: 'grid2' }, h('div', {}, h('label', { for: 'cdate', style: 'margin-top:0' }, 'Data'), h('input', { id: 'cdate', type: 'date', required: true, value: fview === monthStart(todayStr()) ? todayStr() : fview })),
+        h('div', {}, h('label', { for: 'camt', style: 'margin-top:0' }, 'Importo (€)'), h('input', { id: 'camt', type: 'number', min: '0', step: '0.01', inputmode: 'decimal', required: true }))),
+      h('label', { for: 'cdesc' }, 'Descrizione'), h('input', { id: 'cdesc', required: true, placeholder: 'Es. Lavanderia' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Aggiungi costo')));
+    root.append(nav(monthName(fview)), ...(list.length ? list.map((c) => h('div', { class: 'row2' }, h('span', {}, fmtDay(c.date) + ' · ' + c.desc), h('span', {}, eur(c.amount), h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', 'aria-label': 'Elimina costo ' + c.desc, onclick: () => { db.costs = db.costs.filter((x) => x.id !== c.id); save(); renderFinanze(); } }, '✕')))) : [h('div', { class: 'item muted' }, 'Nessun costo nel mese.')]),
+      h('div', { class: 'row2' }, h('b', {}, 'Totale costi'), h('b', { style: 'color:var(--danger)' }, eur(tot))), f);
+  } else {
+    const ms = []; let c = fview; for (let i = 0; i < 11; i++) c = prevMonth(c); for (let i = 0; i < 12; i++) { ms.push(c); c = nextMonth(c); }
+    const inc = ms.map((x) => monthRevenue(x).rev), cos = ms.map((x) => monthCosts(x).reduce((s, y) => s + y.amount, 0));
+    const max = Math.max(1, ...inc, ...cos), W = 600, H = 220, px = (i) => 30 + i * (W - 40) / 11, py = (v) => H - 25 - (v / max) * (H - 50);
+    const svg = mk('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'chart', role: 'img', 'aria-label': 'Andamento incassi e costi, 12 mesi' });
+    svg.append(mk('line', { x1: 30, y1: H - 25, x2: W - 10, y2: H - 25, stroke: '#9e9e9e' }),
+      mk('polyline', { points: inc.map((v, i) => px(i) + ',' + py(v)).join(' '), fill: 'none', stroke: '#2962ff', 'stroke-width': 3 }),
+      mk('polyline', { points: cos.map((v, i) => px(i) + ',' + py(v)).join(' '), fill: 'none', stroke: '#e53935', 'stroke-width': 3 }));
+    ms.forEach((x, i) => svg.append(mk('text', { x: px(i), y: H - 8, 'text-anchor': 'middle', 'font-size': 10, fill: 'currentColor' }, MON3[parse(x).getUTCMonth()])));
+    svg.append(mk('text', { x: 30, y: 14, 'font-size': 11, fill: 'currentColor' }, 'max ' + eur(max)));
+    root.append(nav(monthName(fview)), svg, legend([{ l: 'Incassi', c: '#2962ff' }, { l: 'Costi', c: '#e53935' }]),
+      h('table', { class: 'table' }, h('thead', {}, h('tr', {}, h('th', {}, 'Mese'), h('th', {}, 'Guadagno'), h('th', {}, 'Incassi'), h('th', {}, 'Costi'))),
+        h('tbody', {}, ms.map((x, i) => [x, inc[i], cos[i]]).reverse().map(([x, a, b]) => h('tr', {}, h('td', {}, monthOnly(x).slice(0, 3) + ' ' + x.slice(0, 4)), h('td', {}, eur(a - b)), h('td', {}, eur(a)), h('td', {}, eur(b)))))));
+  }
+}
+document.querySelectorAll('#s-finanze .tabs2 button').forEach((b) => b.addEventListener('click', () => { fin = b.dataset.fin; renderFinanze(); }));
+
+/* ---------- statistiche canali ---------- */
+function renderOta() {
+  $('olabel').textContent = monthOnly(oview);
+  document.querySelectorAll('#s-statota .tabs2 button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.ota === otaTab)));
+  const parts = sourceParts(oview, otaTab), tot = parts.reduce((s, p) => s + p.v, 0);
+  $('ota').replaceChildren(donut(parts, otaTab === 'volumi' ? tot + ' pren.' : eur(tot)), legend(parts),
+    h('table', { class: 'table' }, h('tbody', {}, parts.length ? parts.map((p) => h('tr', {}, h('td', {}, (otaTab === 'volumi' ? 'Prenotazioni ' : otaTab === 'ricavi' ? 'Incassi ' : 'Commissioni ') + p.l), h('td', {}, p.show))) : h('tr', {}, h('td', {}, 'Nessun dato nel mese'), h('td', {})))));
+}
+$('oprev').onclick = () => { oview = prevMonth(oview); renderOta(); };
+$('onext').onclick = () => { oview = nextMonth(oview); renderOta(); };
+document.querySelectorAll('#s-statota .tabs2 button').forEach((b) => b.addEventListener('click', () => { otaTab = b.dataset.ota; renderOta(); }));
 
 /* ---------- export / import ---------- */
 function download(name, mime, text, bom) {
@@ -447,31 +562,17 @@ const toCsv = (rows) => rows.map((r) => r.map(csvCell).join(';')).join('\r\n');
 function exportCsv(kind) {
   if (kind === 'prenotazioni') download('prenotazioni.csv', 'text/csv', toCsv([['Camera', 'Arrivo', 'Partenza', 'Notti', 'Ospite', 'Telefono', 'Email', 'Persone', 'Totale', 'Acconto', 'Saldo incassato', 'Provenienza', 'Note']]
     .concat(db.bookings.slice().sort((a, b) => a.from.localeCompare(b.from)).map((b) => [roomName(b.roomId), b.from, b.to, nightsBetween(b.from, b.to), b.guest, b.phone, b.email, b.pax, b.total, b.deposit, b.paid ? 'sì' : 'no', b.source, b.notes]))), true);
-  if (kind === 'clienti') {
-    const m = new Map();
-    for (const b of db.bookings) { const k = (b.phone || b.email || b.guest).toLowerCase(); const c = m.get(k) || { guest: b.guest, phone: b.phone, email: b.email, stays: 0, spent: 0 }; c.stays++; c.spent += Number(b.total) || 0; m.set(k, c); }
-    download('clienti.csv', 'text/csv', toCsv([['Ospite', 'Telefono', 'Email', 'Soggiorni', 'Totale speso']].concat([...m.values()].map((c) => [c.guest, c.phone, c.email, c.stays, c.spent]))), true);
-  }
-  if (kind === 'finanze') {
-    const rows = [['Tipo', 'Data', 'Descrizione', 'Importo']];
-    for (const b of db.bookings) rows.push(['Ricavo', b.from, b.guest + ' (' + roomName(b.roomId) + ')', Number(b.total) || 0]);
-    for (const c of db.costs) rows.push(['Costo', c.date, c.desc, -c.amount]);
-    download('finanze.csv', 'text/csv', toCsv(rows.sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))), true);
-  }
+  if (kind === 'clienti') download('clienti.csv', 'text/csv', toCsv([['Ospite', 'Telefono', 'Email', 'Soggiorni', 'Totale speso']].concat(customers().map((c) => [c.guest, c.phone, c.email, c.stays, c.spent]))), true);
+  if (kind === 'finanze') { const rows = [['Tipo', 'Data', 'Descrizione', 'Importo']]; for (const b of db.bookings) rows.push(['Ricavo', b.from, b.guest + ' (' + roomName(b.roomId) + ')', Number(b.total) || 0]); for (const c of db.costs) rows.push(['Costo', c.date, c.desc, -c.amount]); download('finanze.csv', 'text/csv', toCsv(rows.sort((a, b) => (a[1] || '').localeCompare(b[1] || ''))), true); }
 }
-document.querySelectorAll('[data-exp]').forEach((b) => b.addEventListener('click', () => exportCsv(b.dataset.exp)));
-
 function parseIcs(text) {
   const lines = text.replace(/\r?\n[ \t]/g, '').split(/\r?\n/), out = []; let ev = null;
   const d8 = (v) => { const m = /(\d{4})(\d{2})(\d{2})/.exec(v || ''); return m ? m[1] + '-' + m[2] + '-' + m[3] : null; };
   for (const ln of lines) {
     if (ln.startsWith('BEGIN:VEVENT')) ev = {};
     else if (ln.startsWith('END:VEVENT')) { if (ev && ev.from && ev.to) out.push(ev); ev = null; }
-    else if (ev) {
-      const i = ln.indexOf(':'); if (i < 0) continue; const key = ln.slice(0, i).split(';')[0].toUpperCase(), val = ln.slice(i + 1);
-      if (key === 'DTSTART') ev.from = d8(val); else if (key === 'DTEND') ev.to = d8(val);
-      else if (key === 'SUMMARY') ev.summary = val.replace(/\\,/g, ',').replace(/\\n/gi, ' ').trim(); else if (key === 'UID') ev.uid = val.trim();
-    }
+    else if (ev) { const i = ln.indexOf(':'); if (i < 0) continue; const key = ln.slice(0, i).split(';')[0].toUpperCase(), val = ln.slice(i + 1);
+      if (key === 'DTSTART') ev.from = d8(val); else if (key === 'DTEND') ev.to = d8(val); else if (key === 'SUMMARY') ev.summary = val.replace(/\\,/g, ',').replace(/\\n/gi, ' ').trim(); else if (key === 'UID') ev.uid = val.trim(); }
   }
   return out;
 }
@@ -480,7 +581,7 @@ function importIcs(text, roomId) {
   for (const ev of parseIcs(text)) {
     if (ev.to <= ev.from) { bad++; continue; }
     if (ev.uid && db.bookings.some((b) => b.roomId === roomId && b.uid === ev.uid)) { dup++; continue; }
-    const rec = { id: uid(), roomId, from: ev.from, to: ev.to, guest: (ev.summary || 'Prenotazione iCal').slice(0, 80), phone: '', email: '', pax: 1, total: 0, deposit: 0, paid: false, source: 'iCal', color: 4, notes: 'Importata da iCal', uid: ev.uid };
+    const rec = { id: uid(), roomId, from: ev.from, to: ev.to, guest: (ev.summary || 'Prenotazione iCal').slice(0, 80), phone: '', email: '', pax: 1, total: 0, deposit: 0, paid: false, source: 'Booking', color: 1, notes: 'Importata da iCal', uid: ev.uid };
     if (db.bookings.some((b) => b.roomId === roomId && overlaps(b, rec))) { clash++; continue; }
     db.bookings.push(rec); added++;
   }
@@ -490,13 +591,15 @@ function importIcs(text, roomId) {
 const icsEsc = (s) => String(s).replace(/([,;\\])/g, '\\$1');
 function exportIcs(roomId) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  const ev = db.bookings.filter((b) => b.roomId === roomId).map((b) => ['BEGIN:VEVENT', 'UID:' + b.id + '@planner-roomandrelax', 'DTSTAMP:' + stamp,
-    'DTSTART;VALUE=DATE:' + b.from.replaceAll('-', ''), 'DTEND;VALUE=DATE:' + b.to.replaceAll('-', ''), 'SUMMARY:' + icsEsc('Prenotato'), 'END:VEVENT'].join('\r\n'));
+  const ev = db.bookings.filter((b) => b.roomId === roomId).map((b) => ['BEGIN:VEVENT', 'UID:' + b.id + '@planner-roomandrelax', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + b.from.replaceAll('-', ''), 'DTEND;VALUE=DATE:' + b.to.replaceAll('-', ''), 'SUMMARY:' + icsEsc('Prenotato'), 'END:VEVENT'].join('\r\n'));
   download(roomId + '.ics', 'text/calendar', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Planner Room&Relax//IT', ...ev, 'END:VCALENDAR'].join('\r\n') + '\r\n');
 }
 $('ical-import').onclick = () => $('ical-file').click();
 $('ical-file').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $('ical-msg').textContent = importIcs(await f.text(), $('ical-room').value); e.target.value = ''; };
 $('ical-export').onclick = () => exportIcs($('ical-room').value);
+$('comm').onchange = (e) => { db.settings.commission = Math.max(0, Math.min(100, Number(e.target.value) || 0)); save(); };
+$('theme').onchange = (e) => { db.settings.theme = e.target.value; save(); applyTheme(); };
+function applyTheme() { const t = db.settings.theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 $('bk-export').onclick = () => download('planner-backup-' + todayStr() + '.json', 'application/json', JSON.stringify(db));
 $('bk-import').onclick = () => $('bk-file').click();
 $('bk-file').onchange = async (e) => {
@@ -505,18 +608,21 @@ $('bk-file').onchange = async (e) => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.bookings) || !Array.isArray(d.rooms)) throw new Error('formato');
     if (!confirm('Sostituire i dati attuali con la copia (' + d.bookings.length + ' prenotazioni)?')) return;
-    db = { rooms: d.rooms, bookings: d.bookings, costs: d.costs || [], tasks: d.tasks || [] }; save(); render(); $('bk-msg').textContent = 'Copia ripristinata.';
+    db = Object.assign({ costs: [], tasks: [], rates: {} }, d); db.settings = Object.assign({ theme: 'auto', commission: 0 }, db.settings); save(); render(); $('bk-msg').textContent = 'Copia ripristinata.';
   } catch (err) { $('bk-msg').textContent = 'File non valido: nessuna modifica.'; }
   e.target.value = '';
 };
 
 /* ---------- avvio ---------- */
 function render() {
-  $('today-label').textContent = fmtDay(todayStr());
-  if (!$('ical-room').options.length) fillRooms($('ical-room'));
-  if (tab === 'planning') renderPlan(); else if (tab === 'oggi') renderOggi(); else if (tab === 'prenotazioni') renderList(); else if (tab === 'conti') renderConti();
+  applyTheme();
+  if (screen === 'planning') renderPlan(); else if (screen === 'attivita') renderAttivita(); else if (screen === 'lista') renderLista();
+  else if (screen === 'clienti') renderClienti(); else if (screen === 'stanze') renderStanze(); else if (screen === 'prezzi') renderPrezzi();
+  else if (screen === 'finanze') renderFinanze(); else if (screen === 'statota') renderOta();
+  else if (screen === 'canali') { if (!$('ical-room').options.length) fillRooms($('ical-room')); $('comm').value = db.settings.commission; }
+  else if (screen === 'impostazioni') $('theme').value = db.settings.theme;
 }
-show('planning');
+go('planning');
 </script>
 </body>
 </html>
