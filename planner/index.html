@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#424242">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-512.png">
 <title>Planner Room&amp;Relax</title>
 <style>
 :root {
@@ -141,6 +143,9 @@ input.switch:checked::after { left: 23px; }
 #toast { position: fixed; left: 1rem; right: 1rem; bottom: 5rem; background: #323232; color: #fff; padding: .8rem 1rem; border-radius: 6px; z-index: 20; font-size: .9rem; }
 #toast[hidden] { display: none; }
 .bar.res { outline: 2px dashed #fffb; outline-offset: -3px; opacity: .85; }
+.secret { word-break: break-all; font-family: ui-monospace, monospace; font-size: .8rem; background: var(--alt); padding: .6rem; border-radius: 4px; margin: .3rem 0; }
+.dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: #9e9e9e; margin-right: .4rem; }
+.dot.ok { background: #66bb6a; } .dot.err { background: #ef5350; } .dot.busy { background: #ffca28; }
 @media (prefers-reduced-motion: no-preference) { button { transition: background-color .15s; } }
 </style>
 </head>
@@ -205,13 +210,29 @@ input.switch:checked::after { left: 23px; }
         <input type="file" id="ical-file" accept=".ics,text/calendar" hidden>
         <p class="muted" id="ical-msg" role="status"></p>
         <label for="comm">Commissione canali OTA (%)</label><input id="comm" type="number" min="0" max="100" step="0.1" inputmode="decimal">
+        <h2 style="font-size:1rem;margin:1.4rem 0 .2rem">Calendari automatici (richiede il server)</h2>
+        <p class="muted">1) Incolla su Booking/Airbnb il link iCal della camera, così le tue date si bloccano da sole. 2) Aggiungi qui il link iCal che Booking/Airbnb ti danno: il server importa le prenotazioni ogni 15 minuti.</p>
+        <div id="feed-out"></div>
+        <form id="feed-form"><div class="grid2"><div><label for="feed-room">Camera</label><select id="feed-room"></select></div><div><label for="feed-src">Canale</label><select id="feed-src"><option>Booking</option><option>Airbnb</option></select></div></div>
+          <label for="feed-url">Link iCal da importare (https)</label><input id="feed-url" type="url" placeholder="https://ical.booking.com/…">
+          <div class="actions"><button type="submit" class="btn">Aggiungi calendario</button><button type="button" class="btn alt" id="feed-run">Importa ora</button></div></form>
+        <div id="feed-in"></div><p class="muted" id="feed-msg" role="status"></p>
       </div>
     </section>
 
+    <section class="screen" id="s-collab" aria-label="Collaboratori e agenti" hidden><div class="pad" id="collab"></div></section>
+    <section class="screen" id="s-audit" aria-label="Registro operazioni" hidden><div id="audit"></div></section>
+
     <section class="screen" id="s-impostazioni" aria-label="Impostazioni" hidden>
       <div class="pad">
+        <h2 style="font-size:1rem;margin:0 0 .2rem">Sincronizzazione</h2>
+        <p class="muted" id="sync-help">Collega l'app al tuo server per usarla su più dispositivi, con collaboratori e agenti AI.</p>
+        <label for="sync-token">Token di accesso</label><input id="sync-token" type="password" autocomplete="off" placeholder="Incolla il token del server">
+        <div class="actions"><button type="button" class="btn" id="sync-save">Collega</button><button type="button" class="btn alt" id="sync-now">Sincronizza ora</button><button type="button" class="btn danger" id="sync-off">Scollega</button></div>
+        <p class="muted" id="sync-status" role="status"></p>
         <label for="theme">Tema</label>
         <select id="theme"><option value="auto">Automatico</option><option value="light">Chiaro</option><option value="dark">Scuro</option></select>
+        <label for="theme" style="display:none"></label>
         <h2 style="font-size:1rem;margin:1.4rem 0 .2rem">Copia di sicurezza</h2>
         <p class="muted">I dati restano solo su questo dispositivo. Fai spesso una copia.</p>
         <div class="actions"><button type="button" class="btn" id="bk-export">Scarica copia</button><button type="button" class="btn alt" id="bk-import">Ripristina</button></div>
@@ -317,11 +338,13 @@ function load() {
   let r = null;
   try { r = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* assenti o corrotti */ }
   if (!r || !Array.isArray(r.bookings)) r = { rooms: DEFAULT_ROOMS, bookings: [], costs: [], tasks: [] };
-  r.rates = r.rates || {}; r.settings = Object.assign({ theme: 'auto', commission: 0 }, r.settings);
+  r.rates = r.rates || {}; r.settings = Object.assign({ commission: 0, otaFeeds: [] }, r.settings); delete r.settings.theme; r.deleted = r.deleted || {}; r.stamp = r.stamp || {};
   r.costs = r.costs || []; r.tasks = r.tasks || [];
   return r;
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function save() { localStorage.setItem(KEY, JSON.stringify(db)); scheduleSync(); }
+const THEME_KEY = 'rr-planner-theme', getTheme = () => localStorage.getItem(THEME_KEY) || 'auto';
+const touch = (k) => { db.stamp[k] = Date.now(); };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
 const roomName = (id) => (db.rooms.find((r) => r.id === id) || { name: id }).name;
 const rateFor = (roomId, month) => { const v = db.rates[roomId + ':' + month]; return typeof v === 'number' && v >= 0 ? v : BASE_RATES[month]; };
@@ -343,7 +366,7 @@ function h(tag, attrs, ...kids) {
 }
 
 /* ---------- navigazione ---------- */
-const TITLES = { booking: 'Prenotazione', lista: 'Lista Prenotazioni', clienti: 'Clienti', stanze: 'Stanze', prezzi: 'Prezzi', finanze: 'Finanze', statota: 'Statistiche Canali', canali: 'Canali OTA', impostazioni: 'Impostazioni' };
+const TITLES = { collab: 'Collaboratori e agenti', audit: 'Registro Operazioni', booking: 'Prenotazione', lista: 'Lista Prenotazioni', clienti: 'Clienti', stanze: 'Stanze', prezzi: 'Prezzi', finanze: 'Finanze', statota: 'Statistiche Canali', canali: 'Canali OTA', impostazioni: 'Impostazioni' };
 let screen = 'planning', view = monthStart(todayStr()), fview = monthStart(todayStr()), oview = monthStart(todayStr()), lview = monthStart(todayStr()), aday = todayStr(), fin = 'entrate', otaTab = 'volumi';
 function go(s) {
   screen = s;
@@ -364,7 +387,7 @@ $('fab').onclick = () => openBooking(null, { from: todayStr() });
 const MENU = [
   ['Impostazioni', [['Impostazioni', 'impostazioni']]],
   ['Canali OTA', [['Gestione Canali OTA', 'canali'], ['Statistiche Canali OTA', 'statota']]],
-  ['Gestione', [['Prenotazioni', 'lista'], ['Clienti', 'clienti'], ['Stanze', 'stanze'], ['Prezzi', 'prezzi']]],
+  ['Gestione', [['Prenotazioni', 'lista'], ['Collaboratori e agenti', 'collab'], ['Clienti', 'clienti'], ['Stanze', 'stanze'], ['Prezzi', 'prezzi'], ['Registro Operazioni', 'audit']]],
   ['Finanze', [['Finanze', 'finanze'], ['Gestione Costi', 'costi']]],
   ['Esportazioni', [['Esporta Finanze', 'x:finanze'], ['Esporta Prenotazioni', 'x:prenotazioni'], ['Esporta Clienti', 'x:clienti']]],
 ];
@@ -557,18 +580,18 @@ function renderClienti() {
 }
 function renderStanze() {
   $('stanze').replaceChildren(...db.rooms.map((r) => h('div', { class: 'row2' }, h('span', {}, h('b', {}, r.name), ' ', h('span', { class: 'muted' }, r.prop)),
-    h('span', {}, h('button', { type: 'button', class: 'act', onclick: () => { const n = prompt('Nome stanza', r.name); if (n && n.trim()) { r.name = n.trim(); save(); renderStanze(); } } }, 'Rinomina'),
+    h('span', {}, h('button', { type: 'button', class: 'act', onclick: () => { const n = prompt('Nome stanza', r.name); if (n && n.trim()) { r.name = n.trim(); touch('rooms'); save(); renderStanze(); } } }, 'Rinomina'),
       h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: () => {
         if (db.bookings.some((b) => b.roomId === r.id)) { alert('La stanza ha prenotazioni: eliminale prima.'); return; }
-        if (db.rooms.length > 1 && confirm('Eliminare ' + r.name + '?')) { db.rooms = db.rooms.filter((x) => x.id !== r.id); save(); renderStanze(); } } }, 'Elimina')))));
+        if (db.rooms.length > 1 && confirm('Eliminare ' + r.name + '?')) { db.rooms = db.rooms.filter((x) => x.id !== r.id); touch('rooms'); save(); renderStanze(); } } }, 'Elimina')))));
 }
-$('room-form').addEventListener('submit', (e) => { e.preventDefault(); const n = $('rn').value.trim(); if (!n) return; db.rooms.push({ id: 'r-' + uid().slice(0, 8), name: n, prop: $('rp').value.trim() || 'Room&Relax' }); save(); $('rn').value = ''; renderStanze(); });
+$('room-form').addEventListener('submit', (e) => { e.preventDefault(); const n = $('rn').value.trim(); if (!n) return; db.rooms.push({ id: 'r-' + uid().slice(0, 8), name: n, prop: $('rp').value.trim() || 'Room&Relax' }); touch('rooms'); save(); $('rn').value = ''; renderStanze(); });
 function renderPrezzi() {
   const box = $('prezzi'); box.replaceChildren();
   for (const r of db.rooms) for (let m = 1; m <= 12; m++) {
     const id = 'p-' + r.id + '-' + m;
     box.append(h('div', {}, h('label', { for: id }, r.name + ' · ' + monthOnly('2026-' + pad(m) + '-01')),
-      h('input', { id, type: 'number', min: '0', step: '1', inputmode: 'decimal', value: String(rateFor(r.id, m)), onchange: (e) => { if (e.target.value === '') delete db.rates[r.id + ':' + m]; else db.rates[r.id + ':' + m] = Number(e.target.value); save(); } })));
+      h('input', { id, type: 'number', min: '0', step: '1', inputmode: 'decimal', value: String(rateFor(r.id, m)), onchange: (e) => { if (e.target.value === '') delete db.rates[r.id + ':' + m]; else db.rates[r.id + ':' + m] = Number(e.target.value); touch('rates'); save(); } })));
   }
 }
 
@@ -690,9 +713,9 @@ function exportIcs(roomId) {
 $('ical-import').onclick = () => $('ical-file').click();
 $('ical-file').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; $('ical-msg').textContent = importIcs(await f.text(), $('ical-room').value); e.target.value = ''; };
 $('ical-export').onclick = () => exportIcs($('ical-room').value);
-$('comm').onchange = (e) => { db.settings.commission = Math.max(0, Math.min(100, Number(e.target.value) || 0)); save(); };
-$('theme').onchange = (e) => { db.settings.theme = e.target.value; save(); applyTheme(); };
-function applyTheme() { const t = db.settings.theme; if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+$('comm').onchange = (e) => { db.settings.commission = Math.max(0, Math.min(100, Number(e.target.value) || 0)); touch('settings'); save(); };
+$('theme').onchange = (e) => { localStorage.setItem(THEME_KEY, e.target.value); applyTheme(); };
+function applyTheme() { const t = getTheme(); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
 $('bk-export').onclick = () => download('planner-backup-' + todayStr() + '.json', 'application/json', JSON.stringify(db));
 $('bk-import').onclick = () => $('bk-file').click();
 $('bk-file').onchange = async (e) => {
@@ -701,10 +724,102 @@ $('bk-file').onchange = async (e) => {
     const d = JSON.parse(await f.text());
     if (!d || !Array.isArray(d.bookings) || !Array.isArray(d.rooms)) throw new Error('formato');
     if (!confirm('Sostituire i dati attuali con la copia (' + d.bookings.length + ' prenotazioni)?')) return;
-    db = Object.assign({ costs: [], tasks: [], rates: {} }, d); db.settings = Object.assign({ theme: 'auto', commission: 0 }, db.settings); save(); render(); $('bk-msg').textContent = 'Copia ripristinata.';
+    db = Object.assign({ costs: [], tasks: [], rates: {}, deleted: {}, stamp: {} }, d); db.settings = Object.assign({ commission: 0, otaFeeds: [] }, db.settings); delete db.settings.theme; touch('rooms'); touch('rates'); touch('settings'); save(); render(); $('bk-msg').textContent = 'Copia ripristinata.';
   } catch (err) { $('bk-msg').textContent = 'File non valido: nessuna modifica.'; }
   e.target.value = '';
 };
+
+
+/* ---------- sincronizzazione col server, collaboratori, agenti ---------- */
+const SYNC_KEY = 'rr-planner-sync';
+const sync = { token: localStorage.getItem(SYNC_KEY) || '', rev: 0, state: 'off', busy: false, last: null, timer: null };
+const canSync = () => /^https?:$/.test(location.protocol);
+function mergeDb(a, b) {
+  const del = { ...(b.deleted || {}) }; for (const [k, v] of Object.entries(a.deleted || {})) del[k] = Math.max(del[k] || 0, v);
+  const list = (la, lb) => { const m = new Map(); for (const x of [...(lb || []), ...(la || [])]) { const o = m.get(x.id); if (!o || (x.updatedAt || 0) >= (o.updatedAt || 0)) m.set(x.id, x); } return [...m.values()].filter((x) => !(del[x.id] > (x.updatedAt || 0))); };
+  const sa = a.stamp || {}, sb = b.stamp || {}, pick = (k) => ((sa[k] || 0) >= (sb[k] || 0) ? a : b);
+  return { rooms: pick('rooms').rooms, rates: pick('rates').rates || {}, settings: pick('settings').settings || {}, bookings: list(a.bookings, b.bookings), costs: list(a.costs, b.costs), tasks: list(a.tasks, b.tasks), deleted: del,
+    stamp: { rooms: Math.max(sa.rooms || 0, sb.rooms || 0), rates: Math.max(sa.rates || 0, sb.rates || 0), settings: Math.max(sa.settings || 0, sb.settings || 0) } };
+}
+async function api(method, path, body) {
+  const r = await fetch(path, { method, headers: { authorization: 'Bearer ' + sync.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  let j = null; try { j = await r.json(); } catch (e) { /* risposta vuota */ } return { status: r.status, json: j };
+}
+function setSync(state) { sync.state = state; if (state === 'ok') sync.last = new Date(); renderSyncStatus(); }
+function renderSyncStatus() {
+  const txt = { off: canSync() ? 'Non collegato.' : 'Apri l\'app dall\'indirizzo del tuo server per sincronizzare.', busy: 'Sincronizzazione…', ok: 'Sincronizzato' + (sync.last ? ' alle ' + sync.last.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '') + '.', offline: 'Server non raggiungibile: i dati restano sul telefono e verranno inviati appena possibile.', auth: 'Token non valido o revocato.' }[sync.state];
+  const el = $('sync-status'); if (el) { el.replaceChildren(h('span', { class: 'dot ' + (sync.state === 'ok' ? 'ok' : sync.state === 'busy' ? 'busy' : sync.state === 'off' ? '' : 'err') }), txt); }
+  const a = document.querySelector('#drawer .acct span'); if (a) a.textContent = sync.token ? txt : 'Planner camere';
+  if ($('sync-token') && document.activeElement !== $('sync-token')) $('sync-token').value = sync.token ? '••••••••••••' : '';
+}
+async function syncNow() {
+  if (!canSync() || !sync.token || sync.busy) return; sync.busy = true; setSync('busy');
+  try {
+    for (let i = 0; i < 3; i++) {
+      const g = await api('GET', '/api/db');
+      if (g.status === 401 || g.status === 403) { setSync('auth'); return; } if (g.status !== 200) throw new Error('http ' + g.status);
+      const merged = mergeDb(db, g.json.db); db = merged; localStorage.setItem(KEY, JSON.stringify(db));
+      if (JSON.stringify(merged) === JSON.stringify(g.json.db)) { sync.rev = g.json.rev; setSync('ok'); break; }
+      const put = await api('PUT', '/api/db', { baseRev: g.json.rev, db }); if (put.status === 200) { sync.rev = put.json.rev; setSync('ok'); break; } if (put.status !== 409) throw new Error('http ' + put.status);
+    }
+    if (screen !== 'booking') render();
+  } catch (e) { setSync('offline'); } finally { sync.busy = false; }
+}
+function scheduleSync() { if (!sync.token || !canSync()) return; clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200); }
+$('sync-save').onclick = () => { const v = $('sync-token').value.trim(); if (!v || v.startsWith('•')) return; sync.token = v; localStorage.setItem(SYNC_KEY, v); syncNow(); };
+$('sync-now').onclick = () => syncNow();
+$('sync-off').onclick = () => { if (!confirm('Scollegare? I dati restano su questo dispositivo.')) return; sync.token = ''; localStorage.removeItem(SYNC_KEY); setSync('off'); };
+if (location.hash.startsWith('#t=')) { sync.token = decodeURIComponent(location.hash.slice(3)); localStorage.setItem(SYNC_KEY, sync.token); history.replaceState(null, '', location.pathname); }
+setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 60000);
+addEventListener('online', syncNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
+
+async function copyText(t, btn) { try { await navigator.clipboard.writeText(t); const o = btn.textContent; btn.textContent = 'Copiato'; setTimeout(() => { btn.textContent = o; }, 1500); } catch (e) { toast('Copia non riuscita: seleziona il testo a mano.'); } }
+async function renderCollab() {
+  const box = $('collab'); box.replaceChildren();
+  if (!canSync() || !sync.token) { box.append(h('p', { class: 'muted' }, 'Collega prima l\'app al server da Impostazioni → Sincronizzazione.')); return; }
+  const me = await api('GET', '/api/me'); if (me.status !== 200 || me.json.role !== 'admin') { box.append(h('p', { class: 'muted' }, 'Solo il titolare può gestire collaboratori e agenti.')); return; }
+  const list = await api('GET', '/api/tokens'), origin = location.origin;
+  const out = h('div', { id: 'collab-new' });
+  const f = h('form', { onsubmit: async (e) => { e.preventDefault(); const r = await api('POST', '/api/tokens', { name: f.elements.n.value, role: f.elements.t.value }); if (r.status !== 201) { out.textContent = (r.json && r.json.error) || 'Errore'; return; }
+    const tok = r.json.token, isAgent = r.json.role.startsWith('agent'); f.reset();
+    out.replaceChildren(h('div', { class: 'item', style: 'border:1px solid var(--accent)' }, h('b', {}, 'Token creato per ' + r.json.name + ' — mostrato una sola volta'),
+      isAgent ? [h('span', {}), h('span', { style: 'grid-column:1/-1' }, 'Indirizzo MCP:'), h('div', { class: 'secret', style: 'grid-column:1/-1' }, origin + '/mcp'), h('span', { style: 'grid-column:1/-1' }, 'Token (intestazione Authorization: Bearer):'), h('div', { class: 'secret', style: 'grid-column:1/-1' }, tok),
+        h('button', { type: 'button', class: 'btn', style: 'grid-column:1/-1', onclick: (ev) => copyText(tok, ev.target) }, 'Copia token'),
+        h('p', { class: 'muted', style: 'grid-column:1/-1' }, 'In Claude: Impostazioni → Connettori → Aggiungi connettore personalizzato, con l\'indirizzo MCP e il token come intestazione di autorizzazione. Per altri agenti con supporto MCP (HTTP) usa gli stessi dati.')]
+        : [h('span', {}), h('span', { style: 'grid-column:1/-1' }, 'Link da aprire sul telefono del collaboratore:'), h('div', { class: 'secret', style: 'grid-column:1/-1' }, origin + '/#t=' + tok), h('button', { type: 'button', class: 'btn', style: 'grid-column:1/-1', onclick: (ev) => copyText(origin + '/#t=' + tok, ev.target) }, 'Copia link')]));
+    renderCollabList(); } },
+    h('label', { for: 'cn' }, 'Nome (es. Anna, Claude)'), h('input', { id: 'cn', name: 'n', required: true, maxlength: '40' }),
+    h('label', { for: 'ct' }, 'Tipo'), h('select', { id: 'ct', name: 't' }, h('option', { value: 'editor' }, 'Collaboratore (usa l\'app)'), h('option', { value: 'agent' }, 'Agente AI (legge e scrive via MCP)'), h('option', { value: 'agent-ro' }, 'Agente AI sola lettura')),
+    h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Crea accesso')));
+  const lst = h('div', { id: 'collab-list' });
+  async function renderCollabList() { const l = await api('GET', '/api/tokens'); lst.replaceChildren(h('div', { class: 'grp' }, 'Accessi attivi (' + (l.json || []).length + ')'), ...((l.json || []).map((t) => h('div', { class: 'row2' }, h('span', {}, h('b', {}, t.name), ' ', h('span', { class: 'muted' }, ({ editor: 'collaboratore', agent: 'agente', 'agent-ro': 'agente sola lettura' })[t.role] || t.role)),
+    h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: async () => { if (confirm('Revocare l\'accesso di ' + t.name + '?')) { await api('DELETE', '/api/tokens/' + t.id); renderCollabList(); } } }, 'Revoca')))), ...((l.json || []).length ? [] : [h('div', { class: 'item muted' }, 'Nessun accesso creato.')])); }
+  box.append(h('p', { class: 'muted' }, 'Gli agenti AI usano solo MCP (/mcp) e non possono leggere l\'intero archivio. Ogni loro azione compare in Registro Operazioni.'), f, out, lst);
+  list.status === 200 && renderCollabList();
+}
+async function renderAudit() {
+  const box = $('audit'); box.replaceChildren();
+  if (!canSync() || !sync.token) { box.append(h('div', { class: 'item muted' }, 'Disponibile dopo il collegamento al server.')); return; }
+  const r = await api('GET', '/api/audit'); if (r.status !== 200) { box.append(h('div', { class: 'item muted' }, 'Non disponibile.')); return; }
+  box.append(...(r.json.length ? r.json.map((x) => h('div', { class: 'item' }, h('b', {}, x.action), h('span', { class: 'r muted' }, new Date(x.at).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })), h('span', { class: 'muted', style: 'grid-column:1/-1' }, x.by + ' · ' + x.detail))) : [h('div', { class: 'item muted' }, 'Nessuna operazione registrata.')]));
+}
+/* calendari OTA automatici */
+async function renderFeeds() {
+  fillRooms($('feed-room'));
+  const feeds = db.settings.otaFeeds || [];
+  $('feed-in').replaceChildren(...feeds.map((f, i) => h('div', { class: 'row2' }, h('span', { style: 'word-break:break-all' }, h('b', {}, roomName(f.roomId) + ' · ' + f.source), h('br'), h('span', { class: 'muted' }, f.url.replace(/\?.*$/, '?…'))),
+    h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: () => { db.settings.otaFeeds.splice(i, 1); touch('settings'); save(); renderFeeds(); } }, 'Rimuovi'))));
+  const out = $('feed-out'); out.replaceChildren();
+  if (canSync() && sync.token) { const r = await api('GET', '/api/feed'); if (r.status === 200) out.append(...r.json.feeds.map((f) => h('div', { class: 'row2' }, h('span', { style: 'min-width:0' }, h('b', {}, f.name), h('div', { class: 'secret' }, f.url)), h('button', { type: 'button', class: 'act', onclick: (e) => copyText(f.url, e.target) }, 'Copia')))); }
+  else out.append(h('p', { class: 'muted' }, 'I link iCal in uscita compaiono dopo il collegamento al server.'));
+}
+$('feed-form').addEventListener('submit', (e) => { e.preventDefault(); const u = $('feed-url').value.trim(); if (!/^https:\/\//.test(u)) { $('feed-msg').textContent = 'Serve un link https.'; return; }
+  (db.settings.otaFeeds = db.settings.otaFeeds || []).push({ roomId: $('feed-room').value, url: u, source: $('feed-src').value }); touch('settings'); save(); $('feed-url').value = ''; $('feed-msg').textContent = 'Aggiunto. Il server lo importa entro 15 minuti, oppure premi "Importa ora".'; renderFeeds(); });
+$('feed-run').onclick = async () => { if (!canSync() || !sync.token) { $('feed-msg').textContent = 'Collega prima il server.'; return; } $('feed-msg').textContent = 'Importazione…'; await syncNow(); const r = await api('POST', '/api/ota/sync'); await syncNow();
+  $('feed-msg').textContent = r.status === 200 ? r.json.results.map((x) => roomName(x.roomId) + ': ' + (x.ok ? x.added + ' nuove, ' + x.removed + ' rimosse, ' + x.conflicts + ' in conflitto' : 'errore — ' + x.error)).join(' · ') || 'Nessun calendario configurato.' : 'Errore.'; };
+
+/* PWA: installabile e utilizzabile offline */
+if ('serviceWorker' in navigator && canSync()) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 /* ---------- avvio ---------- */
 function render() {
@@ -712,10 +827,12 @@ function render() {
   if (screen === 'planning') renderPlan(); else if (screen === 'attivita') renderAttivita(); else if (screen === 'lista') renderLista();
   else if (screen === 'clienti') renderClienti(); else if (screen === 'stanze') renderStanze(); else if (screen === 'prezzi') renderPrezzi();
   else if (screen === 'finanze') renderFinanze(); else if (screen === 'statota') renderOta();
-  else if (screen === 'canali') { if (!$('ical-room').options.length) fillRooms($('ical-room')); $('comm').value = db.settings.commission; }
-  else if (screen === 'impostazioni') $('theme').value = db.settings.theme;
+  else if (screen === 'canali') { if (!$('ical-room').options.length) fillRooms($('ical-room')); $('comm').value = db.settings.commission; renderFeeds(); }
+  else if (screen === 'impostazioni') { $('theme').value = getTheme(); renderSyncStatus(); }
+  else if (screen === 'collab') renderCollab(); else if (screen === 'audit') renderAudit();
 }
 go('planning');
+renderSyncStatus(); syncNow();
 </script>
 </body>
 </html>
