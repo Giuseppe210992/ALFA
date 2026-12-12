@@ -1,0 +1,48 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'it.roomandrelax.voce'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'it.roomandrelax.voce'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1'
+    }
+
+    signingConfigs {
+        // Chiave fissa, così gli aggiornamenti si installano sopra la versione precedente.
+        fisso {
+            storeFile file('firma.keystore')
+            storePassword 'planner-voce'
+            keyAlias 'planner'
+            keyPassword 'planner-voce'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.fisso
+        }
+        debug {
+            signingConfig signingConfigs.fisso
+        }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
