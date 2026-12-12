@@ -21,11 +21,12 @@ if (ADMIN_TOKEN.length < 24) { console.error('ADMIN_TOKEN mancante o troppo cort
 fs.mkdirSync(path.join(DATA_DIR, 'backups'), { recursive: true });
 
 /* ---------- archivio su file (scrittura atomica) ---------- */
-const F = { audit: path.join(DATA_DIR, 'audit.json'), db: path.join(DATA_DIR, 'db.json'), tokens: path.join(DATA_DIR, 'tokens.json'), cfg: path.join(DATA_DIR, 'config.json') };
+const F = { audit: path.join(DATA_DIR, 'audit.json'), db: path.join(DATA_DIR, 'db.json'), tokens: path.join(DATA_DIR, 'tokens.json'), cfg: path.join(DATA_DIR, 'config.json'), users: path.join(DATA_DIR, 'users.json') };
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJson = (f, v) => { const t = f + '.tmp'; fs.writeFileSync(t, JSON.stringify(v)); fs.renameSync(t, f); };
 let store = readJson(F.db, { rev: 0, db: { rooms: [], bookings: [], costs: [], tasks: [], rates: {}, settings: {}, deleted: {}, stamp: {} } });
 let tokens = readJson(F.tokens, []);
+let users = readJson(F.users, []);
 let cfg = readJson(F.cfg, null);
 let auditLog = readJson(F.audit, []);
 if (!cfg || !cfg.feedKey) { cfg = { feedKey: crypto.randomBytes(24).toString('base64url') }; writeJson(F.cfg, cfg); }
@@ -51,7 +52,32 @@ function auth(req) {
   const hash = sha(tok);
   if (eq(hash, sha(ADMIN_TOKEN))) return { role: 'admin', name: 'Titolare' };
   const t = tokens.find((x) => eq(Buffer.from(x.hash, 'hex'), hash));
-  return t ? { role: t.role, name: t.name, id: t.id } : null;
+  if (!t) return null;
+  if (t.userId) { // sessione di un utente accreditato: vale solo finché l'utente è attivo
+    const u = users.find((x) => x.id === t.userId);
+    if (!u || u.status !== 'active' || (t.exp && Date.now() > t.exp)) return null;
+    return { role: u.role, name: u.name, id: t.id, userId: u.id, email: u.email };
+  }
+  return { role: t.role, name: t.name, id: t.id };
+}
+
+/* ---------- utenti: password con scrypt, richieste di accredito, sessioni ---------- */
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 64, { N: 16384, r: 8, p: 1 });
+const SESSION_MS = 30 * 24 * 3600 * 1000;
+const saveUsers = () => writeJson(F.users, users);
+function newSession(u) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  tokens.push({ id: crypto.randomUUID(), name: u.name, role: u.role, userId: u.id, hash: sha(token).toString('hex'), created: new Date().toISOString(), exp: Date.now() + SESSION_MS });
+  tokens = tokens.filter((t) => !t.exp || t.exp > Date.now()); writeJson(F.tokens, tokens); return token;
+}
+const dropSessions = (userId) => { tokens = tokens.filter((t) => t.userId !== userId); writeJson(F.tokens, tokens); };
+const pubUser = (u) => ({ id: u.id, email: u.email, name: u.name, role: u.role, status: u.status, created: u.created });
+// vista ridotta per chi fa le pulizie: niente contatti, prezzi, costi, finanze
+function redactDb(db) {
+  return { rooms: db.rooms, rates: {}, settings: {}, costs: [], deleted: {}, stamp: {}, tasks: db.tasks || [],
+    bookings: db.bookings.filter((b) => b.status !== 'annullata').map((b) => ({ id: b.id, roomId: b.roomId, from: b.from, to: b.to, status: b.status, ckIn: b.ckIn, ckOut: b.ckOut, nome: b.nome, cognome: '', guest: (b.nome || b.guest || '').split(' ')[0],
+      pax: b.pax, kids: b.kids, bf: b.bf, bed: b.bed, color: b.color, notes: '', extras: [], costs: [] })) };
 }
 
 /* ---------- iCal ---------- */
@@ -239,16 +265,55 @@ const server = http.createServer(async (req, res) => {
       if (limited(fwd)) return send(res, 429, { error: 'Troppi tentativi.' });
       const who = auth(req);
       if (!who) { (fails.get(fwd) || fails.set(fwd, []).get(fwd)).push(Date.now()); return send(res, 401, { error: 'Token non valido.' }, undefined, { 'www-authenticate': 'Bearer realm="planner"' }); }
+      if (who.role === 'staff') return send(res, 403, { error: 'Non consentito.' });
       if (req.method !== 'POST') return send(res, 405, { error: 'Usa POST.' }, undefined, { allow: 'POST' });
       let body; try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { jsonrpc: '2.0', id: null, error: { code: -32700, message: 'JSON non valido' } }); }
       if (Array.isArray(body)) { const out = (await Promise.all(body.map((m) => mcpHandle(m, who)))).filter(Boolean); return out.length ? send(res, 200, out) : send(res, 202, ''); }
       const out = await mcpHandle(body, who); return out ? send(res, 200, out) : send(res, 202, '');
     }
+    if (p === '/api/register' && req.method === 'POST') {
+      const key = 'reg:' + fwd; if (limited(key)) return send(res, 429, { error: 'Troppi tentativi, riprova tra qualche minuto.' });
+      (fails.get(key) || fails.set(key, []).get(key)).push(Date.now());
+      let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
+      const email = String(b.email || '').trim().toLowerCase(), name = String(b.name || '').trim().slice(0, 60), pw = String(b.password || '');
+      if (!EMAIL_RE.test(email) || email.length > 200) return send(res, 400, { error: 'Email non valida.' });
+      if (name.length < 2) return send(res, 400, { error: 'Scrivi nome e cognome.' });
+      if (pw.length < 10 || pw.length > 200) return send(res, 400, { error: 'La password deve avere almeno 10 caratteri.' });
+      if (users.filter((u) => u.status === 'pending').length >= 50) return send(res, 429, { error: 'Troppe richieste in attesa, riprova più tardi.' });
+      if (!users.some((u) => u.email === email)) {
+        const salt = crypto.randomBytes(16);
+        users.push({ id: crypto.randomUUID(), email, name, role: 'staff', status: 'pending', salt: salt.toString('hex'), hash: hashPw(pw, salt).toString('hex'), created: new Date().toISOString() }); saveUsers();
+        audit({ name: 'Sistema', role: 'sys' }, 'richiesta di accesso', name + ' <' + email + '>');
+      }
+      return send(res, 202, { ok: true, message: 'Richiesta inviata. Riceverai l\'accesso quando il titolare l\'avrà approvata.' }); // stessa risposta anche se l'email esiste già
+    }
+    if (p === '/api/login' && req.method === 'POST') {
+      const key = 'login:' + fwd; if (limited(key)) return send(res, 429, { error: 'Troppi tentativi, riprova tra qualche minuto.' });
+      let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
+      const email = String(b.email || '').trim().toLowerCase(), pw = String(b.password || '').slice(0, 200);
+      const u = users.find((x) => x.email === email), salt = Buffer.from(u ? u.salt : '00'.repeat(16), 'hex');
+      const h = hashPw(pw, salt), good = !!u && eq(h, Buffer.from(u.hash, 'hex'));
+      if (!good) { (fails.get(key) || fails.set(key, []).get(key)).push(Date.now()); return send(res, 401, { error: 'Email o password errate.' }); }
+      if (u.status === 'pending') return send(res, 403, { error: 'Richiesta in attesa di approvazione.', status: 'pending' });
+      if (u.status !== 'active') return send(res, 403, { error: 'Accesso disattivato.', status: u.status });
+      audit({ name: u.name, role: u.role }, 'accesso', u.email);
+      return send(res, 200, { token: newSession(u), name: u.name, role: u.role });
+    }
     if (p.startsWith('/api/')) {
       if (limited(fwd)) return send(res, 429, { error: 'Troppi tentativi, riprova tra qualche minuto.' });
       const who = auth(req);
       if (!who) { (fails.get(fwd) || fails.set(fwd, []).get(fwd)).push(Date.now()); return send(res, 401, { error: 'Token non valido.' }); }
-      if (p === '/api/me' && req.method === 'GET') return send(res, 200, { name: who.name, role: who.role });
+      if (p === '/api/me' && req.method === 'GET') return send(res, 200, { name: who.name, role: who.role, email: who.email || '', pendingUsers: who.role === 'admin' ? users.filter((u) => u.status === 'pending').length : 0 });
+      if (p === '/api/logout' && req.method === 'POST') { tokens = tokens.filter((t) => t.id !== who.id); writeJson(F.tokens, tokens); return send(res, 200, { ok: true }); }
+      if (who.role === 'staff') { // personale: sola consultazione ridotta + spunta attività
+        if (p === '/api/db' && req.method === 'GET') return send(res, 200, { rev: store.rev, db: redactDb(store.db) });
+        if (p === '/api/task-done' && req.method === 'POST') {
+          let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
+          const t = (store.db.tasks || []).find((x) => x.id === b.id); if (!t) return send(res, 404, { error: 'Attività non trovata.' });
+          t.done = !!b.done; t.updatedAt = Date.now(); commit(); audit(who, t.done ? 'attività fatta' : 'attività riaperta', t.text); return send(res, 200, { ok: true });
+        }
+        return send(res, 403, { error: 'Non consentito.' });
+      }
       if (who.role.startsWith('agent')) return send(res, 403, { error: 'I token agente funzionano solo su /mcp.' });
       if (p === '/api/audit' && req.method === 'GET') return send(res, 200, auditLog.slice(-100).reverse());
       if (p === '/api/db' && req.method === 'GET') return send(res, 200, { rev: store.rev, db: store.db });
@@ -264,9 +329,28 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { feeds: store.db.rooms.map((r) => ({ roomId: r.id, name: r.name, url: origin + '/ical/' + cfg.feedKey + '/' + r.id + '.ics' })), ota: otaStatus });
       }
       if (p === '/api/ota/sync' && req.method === 'POST') return send(res, 200, await syncAllOta());
+      if (p.startsWith('/api/users')) {
+        if (who.role !== 'admin') return send(res, 403, { error: 'Solo il titolare può gestire gli utenti.' });
+        if (req.method === 'GET' && p === '/api/users') return send(res, 200, users.map(pubUser));
+        const um = /^\/api\/users\/([\w-]+)$/.exec(p), u = um && users.find((x) => x.id === um[1]);
+        if (!u) return send(res, 404, { error: 'Utente non trovato.' });
+        if (req.method === 'DELETE') { dropSessions(u.id); users = users.filter((x) => x.id !== u.id); saveUsers(); audit(who, 'elimina utente', u.email); return send(res, 200, { ok: true }); }
+        if (req.method === 'POST') {
+          let b; try { b = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
+          if (b.action === 'approve') { u.status = 'active'; if (['editor', 'staff'].includes(b.role)) u.role = b.role; }
+          else if (b.action === 'disable') { u.status = 'disabled'; dropSessions(u.id); }
+          else if (b.action === 'enable') u.status = 'active';
+          else if (b.action === 'role' && ['editor', 'staff'].includes(b.role)) { u.role = b.role; dropSessions(u.id); }
+          else if (b.action === 'password') { const pw = String(b.password || ''); if (pw.length < 10) return send(res, 400, { error: 'Minimo 10 caratteri.' }); const salt = crypto.randomBytes(16); u.salt = salt.toString('hex'); u.hash = hashPw(pw, salt).toString('hex'); dropSessions(u.id); }
+          else if (b.action === 'logout') dropSessions(u.id);
+          else return send(res, 400, { error: 'Azione non valida.' });
+          saveUsers(); audit(who, 'utente: ' + b.action, u.email + (b.role ? ' → ' + b.role : '')); return send(res, 200, pubUser(u));
+        }
+        return send(res, 405, { error: 'Metodo non consentito.' });
+      }
       if (p.startsWith('/api/tokens')) {
         if (who.role !== 'admin') return send(res, 403, { error: 'Solo il titolare può gestire i collaboratori.' });
-        if (req.method === 'GET' && p === '/api/tokens') return send(res, 200, tokens.map(({ id, name, role, created }) => ({ id, name, role, created })));
+        if (req.method === 'GET' && p === '/api/tokens') return send(res, 200, tokens.filter((t) => !t.userId).map(({ id, name, role, created }) => ({ id, name, role, created })));
         if (req.method === 'POST' && p === '/api/tokens') {
           let body; try { body = JSON.parse(await readBody(req)); } catch { return send(res, 400, { error: 'Richiesta non valida.' }); }
           const name = String(body.name || '').trim().slice(0, 40); if (!name) return send(res, 400, { error: 'Serve un nome.' });

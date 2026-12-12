@@ -143,6 +143,11 @@ input.switch:checked::after { left: 23px; }
 #toast { position: fixed; left: 1rem; right: 1rem; bottom: 5rem; background: #323232; color: #fff; padding: .8rem 1rem; border-radius: 6px; z-index: 20; font-size: .9rem; }
 #toast[hidden] { display: none; }
 .bar.res { outline: 2px dashed #fffb; outline-offset: -3px; opacity: .85; }
+.staff #fab, .staff .no-staff, .staff #search-btn { display: none !important; }
+#login { border: 0; border-radius: 8px; padding: 1.2rem; width: min(92vw, 26rem); background: var(--bg); color: var(--fg); }
+#login::backdrop { background: rgba(0,0,0,.75); }
+#login h1 { font-size: 1.3rem; margin: 0 0 .2rem; } #login .tabs { display: flex; gap: .5rem; margin: .8rem 0; }
+#login .tabs button { flex: 1; } #login .err { color: var(--danger); min-height: 1.3em; }
 .secret { word-break: break-all; font-family: ui-monospace, monospace; font-size: .8rem; background: var(--alt); padding: .6rem; border-radius: 4px; margin: .3rem 0; }
 .dot { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; background: #9e9e9e; margin-right: .4rem; }
 .dot.ok { background: #66bb6a; } .dot.err { background: #ef5350; } .dot.busy { background: #ffca28; }
@@ -300,6 +305,18 @@ input.switch:checked::after { left: 23px; }
   <div class="scroll" id="drawer-items"></div>
 </dialog>
 
+<dialog id="login" aria-labelledby="login-h">
+  <h1 id="login-h">Room&amp;Relax Planner</h1>
+  <div class="tabs"><button type="button" class="btn" id="tab-in" aria-pressed="true">Accedi</button><button type="button" class="btn alt" id="tab-reg" aria-pressed="false">Richiedi accesso</button></div>
+  <form id="login-form" autocomplete="on">
+    <div id="reg-name-box" hidden><label for="l-name">Nome e cognome</label><input id="l-name" autocomplete="name" maxlength="60"></div>
+    <label for="l-email">Email</label><input id="l-email" type="email" autocomplete="username" required>
+    <label for="l-pw">Password <span class="muted" id="pw-hint" hidden>(almeno 10 caratteri)</span></label><input id="l-pw" type="password" autocomplete="current-password" required minlength="1">
+    <p class="err" id="l-err" role="alert"></p>
+    <div class="actions"><button class="btn" type="submit" id="l-go">Accedi</button></div>
+  </form>
+</dialog>
+
 <div id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -391,10 +408,14 @@ const MENU = [
   ['Finanze', [['Finanze', 'finanze'], ['Gestione Costi', 'costi']]],
   ['Esportazioni', [['Esporta Finanze', 'x:finanze'], ['Esporta Prenotazioni', 'x:prenotazioni'], ['Esporta Clienti', 'x:clienti']]],
 ];
-$('drawer-items').append(...MENU.flatMap(([t, items]) => [h('h2', {}, t), ...items.map(([label, target]) => h('button', { type: 'button', class: 'mi', onclick: () => {
-  $('drawer').close();
-  if (target.startsWith('x:')) exportCsv(target.slice(2)); else if (target === 'costi') { fin = 'uscite'; go('finanze'); } else go(target);
-} }, label))]));
+function buildDrawer() {
+  const staff = sync.role === 'staff', menu = staff ? [] : MENU.map(([t, items]) => [t, items.map(([l, tg]) => [tg === 'collab' && sync.pending ? l + ' (' + sync.pending + ' da approvare)' : l, tg])]);
+  const acct = sync.token && canSync() ? [['Account', [['Esci' + (sync.me ? ' (' + sync.me + ')' : ''), 'logout']]]] : [];
+  $('drawer-items').replaceChildren(...[...menu, ...acct].flatMap(([t, items]) => [h('h2', {}, t), ...items.map(([label, target]) => h('button', { type: 'button', class: 'mi', onclick: () => {
+    $('drawer').close();
+    if (target === 'logout') logout(); else if (target.startsWith('x:')) exportCsv(target.slice(2)); else if (target === 'costi') { fin = 'uscite'; go('finanze'); } else go(target);
+  } }, label))]));
+}
 $('menu-btn').onclick = () => $('drawer').showModal();
 
 /* ---------- planning (giorni in verticale, camere in colonna) ---------- */
@@ -461,6 +482,7 @@ function lockDates(on) {
 }
 for (const id of ['f-from', 'f-to']) $(id).addEventListener('click', (e) => { if ($(id).readOnly) { e.preventDefault(); toast('Le date delle prenotazioni OTA non possono essere variate.'); } });
 function openBooking(b, preset) {
+  if (sync.role === 'staff') return;
   editing = b; if (screen !== 'booking') backTo = screen;
   fillRooms($('f-room'));
   const v = b || { roomId: (preset && preset.roomId) || db.rooms[0].id, from: preset.from, to: addDays(preset.from, 1), status: 'prenotata', ckIn: '12:00', ckOut: '10:00', nome: '', cognome: '', phone: '', email: '', pax: 2, kids: 0, bf: false, bed: false, roomPrice: '', deposit: '', paid: false, source: 'Diretto', color: 0, notes: '' };
@@ -537,10 +559,10 @@ function renderAttivita() {
   if (due.length) root.append(h('div', { class: 'item', style: 'border-left:4px solid var(--danger)' }, h('b', {}, 'Promemoria saldi'), h('span', { class: 'r' }, due.map((b) => b.guest + ' ' + eur(owed(b))).join(' · '))));
   root.append(...sec('Arrivi', arr, 'Nessun arrivo.'), ...sec('Partenze', dep, 'Nessuna partenza.'), ...sec('In casa', inh, 'Nessun ospite in casa.'));
   const tasks = db.tasks.filter((x) => x.date === t);
-  const tf = h('form', { class: 'pad', onsubmit: (e) => { e.preventDefault(); const i = tf.elements.t; if (!i.value.trim()) return; db.tasks.push({ id: uid(), date: t, text: i.value.trim(), done: false, updatedAt: Date.now() }); save(); renderAttivita(); } },
+  const tf = h('form', { class: 'pad no-staff', onsubmit: (e) => { e.preventDefault(); const i = tf.elements.t; if (!i.value.trim()) return; db.tasks.push({ id: uid(), date: t, text: i.value.trim(), done: false, updatedAt: Date.now() }); save(); renderAttivita(); } },
     h('label', { for: 'ntask', style: 'margin-top:0' }, 'Nuova attività'), h('input', { id: 'ntask', name: 't', placeholder: 'Es. Cambio lenzuola camera 203' }), h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Aggiungi')));
   root.append(h('div', { class: 'grp' }, 'Attività del giorno (' + tasks.length + ')'),
-    ...tasks.map((x) => h('div', { class: 'row2' }, h('label', { class: 'inline', style: 'margin:0' }, h('input', { type: 'checkbox', checked: x.done, onchange: (e) => { x.done = e.target.checked; x.updatedAt = Date.now(); save(); } }), x.text),
+    ...tasks.map((x) => h('div', { class: 'row2' }, h('label', { class: 'inline', style: 'margin:0' }, h('input', { type: 'checkbox', checked: x.done, onchange: (e) => { x.done = e.target.checked; x.updatedAt = Date.now(); if (sync.role === 'staff') api('POST', '/api/task-done', { id: x.id, done: x.done }).catch(() => {}); else save(); } }), x.text),
       h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', 'aria-label': 'Elimina attività ' + x.text, onclick: () => { db.tasks = db.tasks.filter((y) => y.id !== x.id); (db.deleted = db.deleted || {})[x.id] = Date.now(); save(); renderAttivita(); } }, '✕'))), tf);
 }
 $('aprev').onclick = () => { aday = addDays(aday, -1); renderAttivita(); };
@@ -732,7 +754,7 @@ $('bk-file').onchange = async (e) => {
 
 /* ---------- sincronizzazione col server, collaboratori, agenti ---------- */
 const SYNC_KEY = 'rr-planner-sync';
-const sync = { token: localStorage.getItem(SYNC_KEY) || '', rev: 0, state: 'off', busy: false, last: null, timer: null };
+const sync = { role: '', me: '', pending: 0, token: localStorage.getItem(SYNC_KEY) || '', rev: 0, state: 'off', busy: false, last: null, timer: null };
 const canSync = () => /^https?:$/.test(location.protocol);
 function mergeDb(a, b) {
   const del = { ...(b.deleted || {}) }; for (const [k, v] of Object.entries(a.deleted || {})) del[k] = Math.max(del[k] || 0, v);
@@ -755,6 +777,15 @@ function renderSyncStatus() {
 async function syncNow() {
   if (!canSync() || !sync.token || sync.busy) return; sync.busy = true; setSync('busy');
   try {
+    const me = await api('GET', '/api/me');
+    if (me.status === 401) { setSync('auth'); sessionEnded(); return; } if (me.status !== 200) throw new Error('http ' + me.status);
+    const changed = sync.role !== me.json.role || sync.pending !== me.json.pendingUsers || sync.me !== me.json.name;
+    sync.role = me.json.role; sync.pending = me.json.pendingUsers || 0; sync.me = me.json.name; document.body.classList.toggle('staff', sync.role === 'staff'); if (changed) buildDrawer();
+    if (sync.role.startsWith('agent')) { setSync('auth'); return; }
+    if (sync.role === 'staff') { // il personale vede solo una copia ridotta e non scrive l'archivio
+      const g = await api('GET', '/api/db'); if (g.status !== 200) throw new Error('http ' + g.status);
+      db = Object.assign({ costs: [], tasks: [], rates: {}, deleted: {}, stamp: {}, settings: {} }, g.json.db); localStorage.setItem(KEY, JSON.stringify(db)); setSync('ok'); if (screen !== 'booking') render(); return;
+    }
     for (let i = 0; i < 3; i++) {
       const g = await api('GET', '/api/db');
       if (g.status === 401 || g.status === 403) { setSync('auth'); return; } if (g.status !== 200) throw new Error('http ' + g.status);
@@ -765,7 +796,7 @@ async function syncNow() {
     if (screen !== 'booking') render();
   } catch (e) { setSync('offline'); } finally { sync.busy = false; }
 }
-function scheduleSync() { if (!sync.token || !canSync()) return; clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200); }
+function scheduleSync() { if (!sync.token || !canSync() || sync.role === 'staff') return; clearTimeout(sync.timer); sync.timer = setTimeout(syncNow, 1200); }
 $('sync-save').onclick = () => { const v = $('sync-token').value.trim(); if (!v || v.startsWith('•')) return; sync.token = v; localStorage.setItem(SYNC_KEY, v); syncNow(); };
 $('sync-now').onclick = () => syncNow();
 $('sync-off').onclick = () => { if (!confirm('Scollegare? I dati restano su questo dispositivo.')) return; sync.token = ''; localStorage.removeItem(SYNC_KEY); setSync('off'); };
@@ -773,11 +804,49 @@ if (location.hash.startsWith('#t=')) { sync.token = decodeURIComponent(location.
 setInterval(() => { if (document.visibilityState === 'visible') syncNow(); }, 60000);
 addEventListener('online', syncNow); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncNow(); });
 
+/* ---------- accesso con utente e password ---------- */
+let regMode = false;
+function showLogin(msg) { if (!$('login').open) $('login').showModal(); $('l-err').textContent = msg || ''; $('l-email').focus(); }
+function sessionEnded() { sync.token = ''; sync.role = ''; localStorage.removeItem(SYNC_KEY); document.body.classList.remove('staff'); buildDrawer(); showLogin('Sessione scaduta o accesso revocato: accedi di nuovo.'); }
+function setRegMode(on) { regMode = on; $('reg-name-box').hidden = !on; $('pw-hint').hidden = !on; $('l-pw').minLength = on ? 10 : 1; $('l-pw').autocomplete = on ? 'new-password' : 'current-password'; $('l-go').textContent = on ? 'Invia richiesta' : 'Accedi';
+  $('tab-in').classList.toggle('alt', on); $('tab-reg').classList.toggle('alt', !on); $('tab-in').setAttribute('aria-pressed', String(!on)); $('tab-reg').setAttribute('aria-pressed', String(on)); $('l-err').textContent = ''; }
+$('tab-in').onclick = () => setRegMode(false); $('tab-reg').onclick = () => setRegMode(true);
+$('login').addEventListener('cancel', (e) => e.preventDefault()); // l'accesso non si chiude senza credenziali
+$('login-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); const err = $('l-err'); err.textContent = ''; err.style.color = ''; $('l-go').disabled = true;
+  try {
+    const body = { email: $('l-email').value.trim(), password: $('l-pw').value, ...(regMode ? { name: $('l-name').value.trim() } : {}) };
+    const r = await fetch(regMode ? '/api/register' : '/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); const j = await r.json().catch(() => ({}));
+    if (regMode) { if (r.status === 202) { err.style.color = 'inherit'; err.textContent = j.message; $('l-pw').value = ''; setRegMode(false); err.textContent = j.message; } else err.textContent = j.error || 'Errore.'; return; }
+    if (r.status !== 200) { err.style.color = ''; err.textContent = j.error || 'Errore.'; return; }
+    sync.token = j.token; localStorage.setItem(SYNC_KEY, j.token); $('l-pw').value = ''; $('login').close(); await syncNow(); go('planning');
+  } catch (x) { err.textContent = 'Server non raggiungibile.'; } finally { $('l-go').disabled = false; }
+});
+async function logout() {
+  if (!confirm('Uscire da questo dispositivo? I dati salvati sul telefono verranno cancellati.')) return;
+  try { await api('POST', '/api/logout'); } catch (e) { /* offline: la sessione scade comunque */ }
+  localStorage.removeItem(SYNC_KEY); localStorage.removeItem(KEY); location.reload();
+}
+
 async function copyText(t, btn) { try { await navigator.clipboard.writeText(t); const o = btn.textContent; btn.textContent = 'Copiato'; setTimeout(() => { btn.textContent = o; }, 1500); } catch (e) { toast('Copia non riuscita: seleziona il testo a mano.'); } }
 async function renderCollab() {
   const box = $('collab'); box.replaceChildren();
   if (!canSync() || !sync.token) { box.append(h('p', { class: 'muted' }, 'Collega prima l\'app al server da Impostazioni → Sincronizzazione.')); return; }
   const me = await api('GET', '/api/me'); if (me.status !== 200 || me.json.role !== 'admin') { box.append(h('p', { class: 'muted' }, 'Solo il titolare può gestire collaboratori e agenti.')); return; }
+  const usersBox = h('div', { id: 'users-box' });
+  async function renderUsers() {
+    const r = await api('GET', '/api/users'), us = r.json || [], rl = { editor: 'gestore', staff: 'personale' }, st = { pending: 'in attesa', active: 'attivo', disabled: 'disattivato' };
+    const act = (u, body, ok) => h('button', { type: 'button', class: 'act', onclick: async () => { await api('POST', '/api/users/' + u.id, body); await renderUsers(); syncNow(); } }, ok);
+    usersBox.replaceChildren(h('div', { class: 'grp' }, 'Utenti (' + us.length + ')'), ...(us.length ? us.map((u) => h('div', { class: 'item', style: u.status === 'pending' ? 'border-left:4px solid var(--danger)' : '' },
+      h('b', {}, u.name), h('span', { class: 'r muted' }, st[u.status] + (u.status === 'active' ? ' · ' + rl[u.role] : '')), h('span', { class: 'muted', style: 'grid-column:1/-1' }, u.email),
+      h('span', { style: 'grid-column:1/-1;display:flex;flex-wrap:wrap;gap:.4rem' },
+        ...(u.status === 'pending' ? [act(u, { action: 'approve', role: 'staff' }, 'Approva come personale'), act(u, { action: 'approve', role: 'editor' }, 'Approva come gestore')] : []),
+        ...(u.status === 'active' ? [act(u, { action: 'role', role: u.role === 'staff' ? 'editor' : 'staff' }, u.role === 'staff' ? 'Rendi gestore' : 'Rendi personale'), act(u, { action: 'logout' }, 'Esci dai dispositivi'), act(u, { action: 'disable' }, 'Disattiva')] : []),
+        ...(u.status === 'disabled' ? [act(u, { action: 'enable' }, 'Riattiva')] : []),
+        h('button', { type: 'button', class: 'act', onclick: async () => { const pw = prompt('Nuova password per ' + u.name + ' (minimo 10 caratteri):'); if (pw) { const x = await api('POST', '/api/users/' + u.id, { action: 'password', password: pw }); toast(x.status === 200 ? 'Password cambiata, sessioni chiuse.' : (x.json && x.json.error) || 'Errore'); } } }, 'Nuova password'),
+        h('button', { type: 'button', class: 'act', style: 'color:var(--danger)', onclick: async () => { if (confirm('Eliminare ' + u.name + '?')) { await api('DELETE', '/api/users/' + u.id); await renderUsers(); } } }, 'Elimina')))) : [h('div', { class: 'item muted' }, 'Nessuna richiesta. Chi vuole accedere usa "Richiedi accesso" dalla pagina di accesso.')]));
+  }
+  renderUsers(); box.append(usersBox);
   const list = await api('GET', '/api/tokens'), origin = location.origin;
   const out = h('div', { id: 'collab-new' });
   const f = h('form', { onsubmit: async (e) => { e.preventDefault(); const r = await api('POST', '/api/tokens', { name: f.elements.n.value, role: f.elements.t.value }); if (r.status !== 201) { out.textContent = (r.json && r.json.error) || 'Errore'; return; }
@@ -832,7 +901,8 @@ function render() {
   else if (screen === 'collab') renderCollab(); else if (screen === 'audit') renderAudit();
 }
 go('planning');
-renderSyncStatus(); syncNow();
+renderSyncStatus(); buildDrawer();
+(canSync() ? fetch('/healthz').then((r) => r.ok).catch(() => false) : Promise.resolve(false)).then((on) => { if (on && canSync() && !sync.token) showLogin(); else syncNow(); });
 </script>
 </body>
 </html>
