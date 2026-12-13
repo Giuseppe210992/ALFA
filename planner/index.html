@@ -410,13 +410,22 @@ const MENU = [
   ['Gestione', [['Prenotazioni', 'lista'], ['Collaboratori e agenti', 'collab'], ['Clienti', 'clienti'], ['Stanze', 'stanze'], ['Prezzi', 'prezzi'], ['Registro Operazioni', 'audit']]],
   ['Finanze', [['Finanze', 'finanze'], ['Gestione Costi', 'costi']]],
   ['Esportazioni', [['Esporta Finanze', 'x:finanze'], ['Esporta Prenotazioni', 'x:prenotazioni'], ['Esporta Clienti', 'x:clienti']]],
+  ['App', [['Installa il planner sul telefono', 'pwa'], ['Scarica l\u2019app Planner Voce (Android, APK)', 'apk']]],
 ];
+const APK_URL = 'https://github.com/Giuseppe210992/ALFA/releases/download/voce-latest/planner-voce.apk';
+let installEvt = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; });
+async function installApp() {
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return alert('Il planner è già installato su questo dispositivo.');
+  if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* annullato */ } installEvt = null; return; }
+  alert(/iphone|ipad|ipod/i.test(navigator.userAgent) ? 'Su iPhone/iPad: tocca il pulsante Condividi, poi «Aggiungi a Home».' : 'Apri il menu del browser (⋮) e scegli «Installa app» oppure «Aggiungi a schermata Home».');
+}
 function buildDrawer() {
-  const staff = sync.role === 'staff', menu = staff ? [] : MENU.map(([t, items]) => [t, items.map(([l, tg]) => [tg === 'collab' && sync.pending ? l + ' (' + sync.pending + ' da approvare)' : l, tg])]);
+  const staff = sync.role === 'staff', menu = staff ? MENU.filter(([t]) => t === 'App') : MENU.map(([t, items]) => [t, items.map(([l, tg]) => [tg === 'collab' && sync.pending ? l + ' (' + sync.pending + ' da approvare)' : l, tg])]);
   const acct = sync.token && canSync() ? [['Account', [['Esci' + (sync.me ? ' (' + sync.me + ')' : ''), 'logout']]]] : [];
   $('drawer-items').replaceChildren(...[...menu, ...acct].flatMap(([t, items]) => [h('h2', {}, t), ...items.map(([label, target]) => h('button', { type: 'button', class: 'mi', onclick: () => {
     $('drawer').close();
-    if (target === 'logout') logout(); else if (target.startsWith('x:')) exportCsv(target.slice(2)); else if (target === 'costi') { fin = 'uscite'; go('finanze'); } else go(target);
+    if (target === 'logout') logout(); else if (target === 'pwa') installApp(); else if (target === 'apk') location.href = APK_URL; else if (target.startsWith('x:')) exportCsv(target.slice(2)); else if (target === 'costi') { fin = 'uscite'; go('finanze'); } else go(target);
   } }, label))]));
 }
 $('menu-btn').onclick = () => $('drawer').showModal();

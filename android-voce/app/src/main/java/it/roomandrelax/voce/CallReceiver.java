@@ -14,7 +14,14 @@ import android.telephony.TelephonyManager;
 public class CallReceiver extends BroadcastReceiver {
     static final String CHANNEL = "chiamate";
 
+    static final String ACTION_NO = "it.roomandrelax.voce.NO_PRENOTAZIONE";
+
     @Override public void onReceive(Context c, Intent i) {
+        if (i != null && ACTION_NO.equals(i.getAction())) {
+            NotificationManager m = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (m != null) m.cancel(1);
+            return;
+        }
         if (i == null || !TelephonyManager.ACTION_PHONE_STATE_CHANGED.equals(i.getAction())) return;
         String st = i.getStringExtra(TelephonyManager.EXTRA_STATE);
         if (st == null) return;
@@ -38,11 +45,15 @@ public class CallReceiver extends BroadcastReceiver {
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Fine chiamata", NotificationManager.IMPORTANCE_HIGH));
         Intent open = new Intent(c, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("secs", secs);
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent no = new Intent(c, CallReceiver.class).setAction(ACTION_NO).setPackage(c.getPackageName());
+        PendingIntent pno = PendingIntent.getBroadcast(c, 2, no, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_call)
             .setContentTitle("Chiamata terminata")
-            .setContentText("Era una prenotazione? Tocca per rispondere a voce.")
-            .setContentIntent(pi).setFullScreenIntent(pi, true).setAutoCancel(true)
+            .setContentText("Era una prenotazione?")
+            .setContentIntent(pi).setAutoCancel(true)
+            .addAction(new Notification.Action.Builder(null, "Sì, è una prenotazione", pi).build())
+            .addAction(new Notification.Action.Builder(null, "No", pno).build())
             .setCategory(Notification.CATEGORY_CALL).setTimeoutAfter(15 * 60 * 1000L).build();
         nm.notify(1, n);
     }

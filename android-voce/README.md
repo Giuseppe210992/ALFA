@@ -1,6 +1,6 @@
 # Planner Voce (Android)
 
-Dopo ogni telefonata l'app chiede a voce «Era una prenotazione?» e, dopo le domande (nome, date, persone, camera, prezzo) e un «sì» finale, crea la prenotazione nel planner (come *riserva* o *prenotata*).
+Dopo ogni telefonata arriva una notifica silenziosa «Era una prenotazione?» con due pulsanti. Con «Sì» l'assistente chiede a voce, in una sola frase, nome, date, persone e prezzo; se manca qualcosa dice cosa non ha capito e chiede solo quello. Dopo un «sì» finale crea la prenotazione nel planner (come *riserva* o *prenotata*).
 
 - Nessun costo di AI: il dialogo è fatto con regole in italiano sul telefono (voce e riconoscimento di Android).
 - Parla col planner via MCP con un token «Agente AI» (menu Collaboratori e agenti del planner).

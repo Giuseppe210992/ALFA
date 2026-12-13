@@ -5,19 +5,22 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Dialogo a domande e risposte: raccoglie i dati di una prenotazione dopo una telefonata e la salva solo dopo un "sì" finale. */
+/**
+ * Dialogo dopo la telefonata: UNA sola domanda aperta (nome, date, persone, prezzo in una frase);
+ * se qualcosa non è chiaro dice cosa non ha capito e chiede solo quello. Salva solo dopo un "sì" al riepilogo.
+ */
 public final class Assistant {
     public static final class Reply {
         public final String say; public final boolean listen, finished, saved;
         Reply(String say, boolean listen, boolean finished, boolean saved) { this.say = say; this.listen = listen; this.finished = finished; this.saved = saved; }
     }
 
-    private enum Step { INTRO, NAME, ARRIVAL, NIGHTS, GUESTS, ROOM, PRICE, CONFIRM, RETRY, END }
+    private enum Step { FILL, ROOM, CONFIRM, CORRECT, RETRY, END }
     private enum YN { YES, NO, UNKNOWN }
 
     private final Planner planner; private final LocalDate today; private final String phone, status, callNote;
-    private Step step = Step.INTRO; private int restarts = 0, misses = 0; private boolean askAmount;
-    private String nome = "", cognome = ""; private LocalDate from, to; private int pax = 2;
+    private Step step = Step.FILL; private int misses = 0; private boolean firstFill = true;
+    private String nome = "", cognome = ""; private LocalDate from, to; private int pax = 0; private Double priceGiven;
     private List<Planner.Room> free = new ArrayList<>(); private Planner.Room room; private double price;
 
     public Assistant(Planner planner, LocalDate today, String phone, String status, String callNote) {
@@ -26,9 +29,8 @@ public final class Assistant {
 
     public boolean finished() { return step == Step.END; }
 
-    public Reply start(boolean skipIntro) {
-        if (skipIntro) { step = Step.NAME; return ask("Dimmi nome e cognome dell'ospite."); }
-        return ask("Chiamata terminata. Era una prenotazione?");
+    public Reply start() {
+        return ask("Dimmi in una sola frase: nome e cognome, date di arrivo e partenza, quante persone e il prezzo. Per esempio: Mario Rossi, dal 5 all'8 agosto, due persone, 300 euro.");
     }
 
     private Reply ask(String s) { return new Reply(s, true, false, false); }
@@ -49,7 +51,7 @@ public final class Assistant {
     }
 
     static String[] splitName(String text) {
-        String n = text.trim().replaceAll("(?i)\\b(si chiama|il nome è|il nome e|mi chiamo|a nome di|nome e cognome|è|e' |signor[ea]?|sig\\.)\\b", " ").replaceAll("[0-9.,;:!?]", " ").replaceAll("\\s+", " ").trim();
+        String n = text.trim().replaceAll("[0-9.,;:!?]", " ").replaceAll("\\s+", " ").trim();
         if (n.isEmpty()) return null;
         String[] parts = n.split(" "); StringBuilder first = new StringBuilder(), last = new StringBuilder();
         for (int i = 0; i < parts.length && i < 4; i++) {
@@ -63,84 +65,123 @@ public final class Assistant {
         if (step == Step.END) return end("Ho già finito.", false);
         String t = text == null ? "" : text.trim();
         if (t.isEmpty()) return again("Non ho sentito. Puoi ripetere?");
-        if (step != Step.INTRO && wantsCancel(t)) return end("Va bene, annullato. Non ho salvato nulla.", false);
+        if (wantsCancel(t)) return end("Va bene, annullato. Non ho salvato nulla.", false);
         switch (step) {
-            case INTRO: {
-                YN y = yesNo(t);
-                if (y == YN.NO) return end("Va bene, nessuna prenotazione.", false);
-                if (y == YN.YES) { step = Step.NAME; misses = 0; return ask("Dimmi nome e cognome dell'ospite."); }
-                return again("Era una prenotazione? Rispondi sì o no.");
-            }
-            case NAME: {
-                String[] nm = splitName(t);
-                if (nm == null) return again("Non ho capito il nome. Puoi ripeterlo?");
-                nome = nm[0]; cognome = nm[1]; step = Step.ARRIVAL; misses = 0;
-                return ask("Ok, " + nome + (cognome.isEmpty() ? "" : " " + cognome) + ". Che giorno arriva? Puoi dire anche dal 5 all'8 agosto.");
-            }
-            case ARRIVAL: {
-                LocalDate[] r = Dates.range(t, today);
-                if (r != null) { from = r[0]; to = r[1]; misses = 0; return afterDates(); }
-                LocalDate d = Dates.parse(t, today);
-                if (d == null) return again("Non ho capito la data. Dimmi per esempio cinque agosto.");
-                if (d.isBefore(today)) return again("Quella data è già passata. Dimmi la data di arrivo.");
-                from = d; step = Step.NIGHTS; misses = 0;
-                return ask("Arrivo il " + Dates.say(from) + ". Quante notti si ferma?");
-            }
-            case NIGHTS: {
-                Integer n = Dates.nights(t, today, from);
-                if (n == null || n < 1 || n > 60) return again("Non ho capito. Quante notti? Dimmi un numero, oppure la data di partenza.");
-                to = from.plusDays(n); misses = 0; return afterDates();
-            }
-            case GUESTS: {
-                Integer n = Num.firstInt(t);
-                if (n == null || n < 1 || n > 20) return again("Non ho capito. In quanti sono?");
-                pax = n; misses = 0; return checkRooms();
-            }
+            case FILL: return fill(t, null);
+            case CORRECT: return correct(t);
             case ROOM: {
                 Planner.Room pick = pickRoom(t);
                 if (pick == null) return again("Non ho capito quale camera. " + roomList());
-                room = pick; price = pick.price; step = Step.PRICE; misses = 0; return ask(priceAsk());
+                room = pick; misses = 0; return toConfirm();
             }
             case RETRY: {
                 YN y = yesNo(t);
-                if (y == YN.YES) { step = Step.ARRIVAL; from = null; to = null; misses = 0; return ask("Dimmi le nuove date. Per esempio dal 12 al 15 settembre."); }
+                if (y == YN.YES) { from = null; to = null; step = Step.FILL; misses = 0; return ask("Dimmi le nuove date, per esempio dal 12 al 15 settembre."); }
                 if (y == YN.NO) return end("Va bene. Non ho salvato nulla.", false);
                 return again("Vuoi provare altre date? Rispondi sì o no.");
-            }
-            case PRICE: {
-                YN y = yesNo(t);
-                Double a = Num.amount(t);
-                if (a != null && a >= 0 && !(y == YN.YES && a == 0)) { price = a; askAmount = false; return toConfirm(); }
-                if (y == YN.YES && !askAmount) return toConfirm();
-                if (y == YN.NO) { askAmount = true; misses = 0; return ask("Dimmi l'importo totale in euro."); }
-                return again(askAmount ? "Non ho capito l'importo. Dimmi quanti euro." : "Va bene " + fmt(price) + " euro? Rispondi sì, oppure dimmi un altro importo.");
             }
             case CONFIRM: {
                 YN y = yesNo(t);
                 if (y == YN.YES) return save();
-                if (y == YN.NO) {
-                    if (restarts >= 1) return end("Va bene, non ho salvato nulla.", false);
-                    restarts++; step = Step.NAME; misses = 0; from = null; to = null; return ask("Va bene, ricominciamo. Dimmi nome e cognome dell'ospite.");
-                }
-                return again("Confermo la prenotazione? Rispondi sì o no.");
+                if (y == YN.NO) { step = Step.CORRECT; misses = 0; return ask("Cosa vuoi correggere? Dimmi solo la parte da cambiare, per esempio: tre persone, oppure duecentocinquanta euro, oppure le nuove date."); }
+                return correct(t);
             }
             default: return end("Fine.", false);
         }
     }
 
-    private Reply afterDates() {
-        if (!to.isAfter(from)) { step = Step.ARRIVAL; return ask("La partenza deve essere dopo l'arrivo. Dimmi di nuovo le date."); }
-        step = Step.GUESTS; return ask("Dal " + Dates.say(from) + " al " + Dates.say(to) + ", " + ChronoUnit.DAYS.between(from, to) + (ChronoUnit.DAYS.between(from, to) == 1 ? " notte" : " notti") + ". In quanti sono?");
+    /** Applica ciò che la frase contiene; null se non c'era nulla di utile. */
+    private String apply(String t, boolean allowName) {
+        Extract.Parsed p = Extract.parse(t, today, allowName);
+        List<String> notes = new ArrayList<>();
+        boolean got = p.any();
+        if (!got) got = fillOne(t);
+        else {
+            if (p.nome != null) { nome = p.nome; cognome = p.cognome == null ? "" : p.cognome; }
+            if (p.from != null) { if (p.from.isBefore(today)) notes.add("la data di arrivo è già passata"); else { from = p.from; if (p.to != null) to = p.to; else if (p.nights != null) to = from.plusDays(p.nights); } }
+            else if (p.nights != null && from != null) to = from.plusDays(p.nights);
+            if (p.to != null && p.from == null && from != null && p.to.isAfter(from)) to = p.to;
+            if (p.pax != null) pax = p.pax;
+            if (p.price != null) priceGiven = p.price;
+            if (p.nome == null && p.from == null && p.pax == null && p.price == null && p.nights == null && p.to == null) got = false;
+            // risposta secca a una singola domanda ("tre", "domani", "Mario Rossi")
+            if (missing().size() == 1 && p.nome == null && p.from == null && p.pax == null && p.nights == null) fillOne(t);
+        }
+        if (!got && notes.isEmpty()) return null;
+        return notes.isEmpty() ? "" : notes.get(0);
     }
 
-    private Reply checkRooms() {
-        try {
-            free = new ArrayList<>();
-            for (Planner.Room r : planner.availability(from.toString(), to.toString(), pax)) if (r.free) free.add(r);
-        } catch (Planner.PlannerException e) { return end("Non riesco a controllare la disponibilità: " + e.getMessage(), false); }
+    /** Risposta secca per l'unica informazione che manca. */
+    private boolean fillOne(String t) {
+        List<String> m = missing(); if (m.size() != 1) return false;
+        switch (m.get(0)) {
+            case "name": { String[] nm = splitName(t); if (nm == null || Num.firstInt(t) != null) return false; nome = nm[0]; cognome = nm[1]; return true; }
+            case "arrival": { LocalDate d = Dates.parse(t, today); if (d == null || d.isBefore(today)) return false; from = d; return true; }
+            case "to": { Integer n = Dates.nights(t, today, from); if (n == null || n < 1 || n > 60) return false; to = from.plusDays(n); return true; }
+            default: { Integer n = Num.firstInt(t); if (n == null || n < 1 || n > 20) return false; pax = n; return true; }
+        }
+    }
+
+    private List<String> missing() {
+        List<String> m = new ArrayList<>();
+        if (nome.isEmpty()) m.add("name"); if (from == null) m.add("arrival"); else if (to == null) m.add("to"); if (pax == 0) m.add("pax");
+        return m;
+    }
+
+    private static String label(String key) {
+        switch (key) { case "name": return "il nome"; case "arrival": return "la data di arrivo"; case "to": return "la partenza o il numero di notti"; default: return "quante persone siete"; }
+    }
+
+    private Reply fill(String t, String prefix) {
+        boolean first = firstFill; firstFill = false;
+        String note = apply(t, nome.isEmpty());
+        if (note == null) return again(first ? "Non ho capito. Dimmi nome e cognome, date, persone e prezzo in una frase, per esempio: Mario Rossi, dal 5 all'8 agosto, due persone, 300 euro."
+            : "Non ho capito. Ripeti solo " + joinLabels(missing()) + ".");
+        misses = 0;
+        return proceed(note.isEmpty() ? "" : "Attenzione: " + note + ". ");
+    }
+
+    private String joinLabels(List<String> keys) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < keys.size(); i++) b.append(i > 0 ? (i == keys.size() - 1 ? " e " : ", ") : "").append(label(keys.get(i)));
+        return b.toString();
+    }
+
+    private String understood() {
+        List<String> p = new ArrayList<>();
+        if (!nome.isEmpty()) p.add(nome + (cognome.isEmpty() ? "" : " " + cognome));
+        if (from != null && to != null) p.add("dal " + Dates.say(from) + " al " + Dates.say(to)); else if (from != null) p.add("arrivo il " + Dates.say(from));
+        if (pax > 0) p.add(pax + (pax == 1 ? " persona" : " persone"));
+        if (priceGiven != null) p.add(fmt(priceGiven) + " euro");
+        return String.join(", ", p);
+    }
+
+    private Reply proceed(String prefix) {
+        List<String> m = missing();
+        if (!m.isEmpty()) {
+            step = Step.FILL; String u = understood();
+            return ask(prefix + (u.isEmpty() ? "" : "Ho capito: " + u + ". ") + "Non ho capito " + joinLabels(m) + ". Dimmi solo " + (m.size() == 1 ? "questo." : "queste informazioni."));
+        }
+        if (!to.isAfter(from)) { to = null; return proceed(prefix + "La partenza deve essere dopo l'arrivo. "); }
+        return checkRooms(prefix);
+    }
+
+    private Reply correct(String t) {
+        String note = apply(t, true);
+        if (note == null) return again("Non ho capito cosa correggere. Dimmi per esempio: tre persone, oppure duecentocinquanta euro.");
+        misses = 0; return proceed(note.isEmpty() ? "" : "Attenzione: " + note + ". ");
+    }
+
+    private Reply checkRooms(String prefix) {
+        List<Planner.Room> list = new ArrayList<>();
+        try { for (Planner.Room r : planner.availability(from.toString(), to.toString(), pax)) if (r.free) list.add(r); }
+        catch (Planner.PlannerException e) { return end("Non riesco a controllare la disponibilità: " + e.getMessage(), false); }
+        free = list;
         if (free.isEmpty()) { step = Step.RETRY; return ask("Mi dispiace, in quelle date non c'è nessuna camera libera. Vuoi provare altre date?"); }
-        if (free.size() == 1) { room = free.get(0); price = room.price; step = Step.PRICE; return ask("È libera " + room.name + ". " + priceAsk()); }
-        step = Step.ROOM; return ask(roomList());
+        Planner.Room keep = null; if (room != null) for (Planner.Room r : free) if (r.id.equals(room.id)) keep = r;
+        if (keep != null) { room = keep; return toConfirm(); }
+        if (free.size() == 1) { room = free.get(0); return toConfirm(); }
+        room = null; step = Step.ROOM; return ask(prefix + roomList());
     }
 
     private String roomList() {
@@ -160,12 +201,11 @@ public final class Assistant {
         return tie ? null : best;
     }
 
-    private String priceAsk() { return "Il prezzo indicato è " + fmt(price) + " euro in totale. Va bene, oppure dimmi un altro importo."; }
-
     private Reply toConfirm() {
         step = Step.CONFIRM; misses = 0; long nn = ChronoUnit.DAYS.between(from, to);
+        price = priceGiven != null ? priceGiven : room.price;
         return ask("Riepilogo: " + nome + (cognome.isEmpty() ? "" : " " + cognome) + ", " + room.name + ", dal " + Dates.say(from) + " al " + Dates.say(to) + ", " + nn + (nn == 1 ? " notte" : " notti")
-            + ", " + pax + (pax == 1 ? " persona" : " persone") + ", " + fmt(price) + " euro. Confermo?");
+            + ", " + pax + (pax == 1 ? " persona" : " persone") + ", " + fmt(price) + " euro" + (priceGiven == null ? " da listino" : "") + ". Confermo?");
     }
 
     private Reply save() {

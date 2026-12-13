@@ -78,7 +78,6 @@ public class MainActivity extends Activity {
         root.addView(text("Permessi", 18, Color.BLACK));
         perms = text("", 14, Color.DKGRAY); root.addView(perms);
         root.addView(button("Concedi i permessi", v -> askPermissions()));
-        if (Build.VERSION.SDK_INT >= 34) root.addView(button("Apri subito a schermo intero (Android 14)", v -> openFullScreenSettings()));
         root.addView(text("Prove", 18, Color.BLACK));
         root.addView(button("Prova la connessione al planner", v -> testConnection()));
         root.addView(button("Prova l'assistente adesso", v -> startActivity(new Intent(this, CallActivity.class).putExtra("test", true))));
@@ -170,11 +169,6 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] p, int[] r) { super.onRequestPermissionsResult(code, p, r); showPerms(); }
-
-    private void openFullScreenSettings() {
-        try { startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName()))); }
-        catch (RuntimeException e) { Toast.makeText(this, "Impostazione non disponibile su questo telefono", Toast.LENGTH_LONG).show(); }
-    }
 
     private void testConnection() {
         String u = url.getText().toString().trim(), t = token.getText().toString().trim(); if (t.isEmpty()) t = Prefs.token(this);

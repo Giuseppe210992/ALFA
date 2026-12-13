@@ -29,34 +29,51 @@ public class CoreTest {
         eq("3 notti", Dates.nights("tre notti", today, arr), 3); eq("una notte", Dates.nights("una notte", today, arr), 1); eq("settimana", Dates.nights("una settimana", today, arr), 7);
         eq("weekend", Dates.nights("un weekend", today, arr), 2); eq("data partenza", Dates.nights("l'8 agosto", today, arr), 3); eq("solo numero", Dates.nights("4", today, arr), 4);
 
-        // dialogo completo con planner finto
+        // estrazione da una frase libera
+        Extract.Parsed x = Extract.parse("Mario Rossi dal 5 all'8 agosto due persone 300 euro", today, true);
+        eq("x nome", x.nome + "|" + x.cognome, "Mario|Rossi"); eq("x date", x.from + ">" + x.to, "2027-08-05>2027-08-08"); eq("x pax", x.pax, 2); eq("x prezzo", x.price, 300.0);
+        x = Extract.parse("Anna Verdi arriva domani per tre notti siamo in quattro 100 euro", today, true);
+        eq("y nome", x.nome + "|" + x.cognome, "Anna|Verdi"); eq("y arrivo", x.from, LocalDate.of(2026, 12, 13)); eq("y notti", x.nights, 3); eq("y pax", x.pax, 4); eq("y prezzo", x.price, 100.0); eq("y partenza", x.to, LocalDate.of(2026, 12, 16));
+        x = Extract.parse("prenota a nome di giulia neri venerdì per due notti in due trecentocinquanta euro", today, true);
+        eq("z nome", x.nome + "|" + x.cognome, "Giulia|Neri"); eq("z arrivo", x.from, LocalDate.of(2026, 12, 18)); eq("z notti", x.nights, 2); eq("z prezzo parole", x.price, 350.0);
+        x = Extract.parse("Luca Bianchi dal 10 al 12 settembre", today, true); eq("w pax assente", x.pax, null); eq("w prezzo assente", x.price, null); eq("w date", x.from + ">" + x.to, "2027-09-10>2027-09-12");
+        x = Extract.parse("boh", today, true); eq("niente di utile", x.any() && x.from == null && x.pax == null && x.price == null, false);
+        x = Extract.parse("tre persone", today, true); eq("solo persone", x.pax + "|" + x.nome, "3|null"); x = Extract.parse("120,50 euro", today, true); eq("prezzo decimale", x.price, 120.5);
+        x = Extract.parse("Paolo Marzo dal 3 al 5 aprile 2 persone", today, true); eq("cognome come mese: nome parziale", x.nome, "Paolo");
+
+        // dialogo completo: una sola frase
         Fake f = new Fake(); Assistant s = new Assistant(f, today, "+39333", "riserva", "durata 2 min");
-        step(s.start(false), "Era una prenotazione");
-        step(s.answer("sì"), "nome"); step(s.answer("Mario Rossi"), "Che giorno arriva");
-        step(s.answer("dal 5 all'8 agosto"), "In quanti"); step(s.answer("siamo in due"), "Sono libere");
-        step(s.answer("la 203"), "Il prezzo indicato è 300"); step(s.answer("centoventi euro"), "Riepilogo: Mario Rossi, 203, dal 5 agosto al 8 agosto, 3 notti, 2 persone, 120 euro");
+        step(s.start(), "in una sola frase");
+        step(s.answer("Mario Rossi, dal 5 all'8 agosto, due persone, 300 euro"), "Sono libere");
+        step(s.answer("la 203"), "Riepilogo: Mario Rossi, 203, dal 5 agosto al 8 agosto, 3 notti, 2 persone, 300 euro");
         Assistant.Reply fin = s.answer("sì confermo"); eq("salvata", fin.saved, true); eq("fine", fin.finished, true);
         eq("richiesta: camera", f.last.roomId, "camera-203"); eq("richiesta: date", f.last.from + ">" + f.last.to, "2027-08-05>2027-08-08"); eq("richiesta: stato riserva", f.last.status, "riserva");
-        eq("richiesta: totale", f.last.total, 120.0); eq("richiesta: nome/cognome", f.last.nome + "|" + f.last.cognome, "Mario|Rossi"); eq("richiesta: telefono", f.last.phone, "+39333");
-        // no all'intro
-        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(false); eq("no intro termina", s.answer("no").finished, true);
-        // annulla a metà
-        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(true); s.answer("Anna Verdi"); Assistant.Reply c = s.answer("annulla tutto"); eq("annulla", c.finished && !c.saved, true);
-        // nessuna camera libera
-        f = new Fake(); f.none = true; s = new Assistant(f, today, "", "riserva", ""); s.start(true); s.answer("Luca Neri"); s.answer("domani"); s.answer("2 notti"); Assistant.Reply nr = s.answer("tre");
-        eq("nessuna camera", nr.say.contains("nessuna camera libera") && !nr.finished, true); eq("riprova", s.answer("no").finished, true);
-        // una sola camera → prezzo diretto, prezzo 'no' poi importo
-        f = new Fake(); f.only = true; s = new Assistant(f, today, "", "prenotata", ""); s.start(true); s.answer("Giulia Bianchi"); s.answer("20 dicembre"); s.answer("due notti"); Assistant.Reply one = s.answer("2");
-        eq("camera unica annunciata", one.say.startsWith("È libera Tripla Classic"), true); s.answer("no"); Assistant.Reply imp = s.answer("duecento"); eq("importo manuale", imp.say.contains("200 euro"), true);
-        Assistant.Reply sv = s.answer("sì"); eq("stato prenotata", f.last.status, "prenotata"); eq("totale 200", f.last.total, 200.0);
+        eq("richiesta: totale", f.last.total, 300.0); eq("richiesta: nome/cognome", f.last.nome + "|" + f.last.cognome, "Mario|Rossi"); eq("richiesta: telefono", f.last.phone, "+39333");
+        // manca qualcosa: dice cosa non ha capito e chiede solo quello
+        f = new Fake(); f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start();
+        Assistant.Reply m = s.answer("Luca Bianchi dal 10 al 12 settembre"); step(m, "Ho capito: Luca Bianchi, dal 10 settembre al 12 settembre"); step(m, "Non ho capito quante persone siete");
+        step(s.answer("tre"), "Riepilogo: Luca Bianchi, Tripla Classic, dal 10 settembre al 12 settembre, 2 notti, 3 persone, 360 euro da listino");
+        // manca più di una cosa
+        f = new Fake(); f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); m = s.answer("Anna Verdi"); step(m, "Non ho capito la data di arrivo e quante persone siete");
+        m = s.answer("domani"); step(m, "Non ho capito la partenza o il numero di notti"); m = s.answer("due notti"); step(m, "Non ho capito quante persone siete"); step(s.answer("2"), "Riepilogo");
+        // frase incomprensibile
+        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(); step(s.answer("boh"), "Non ho capito. Dimmi nome");
+        // correzione al riepilogo: cambia solo la parte detta
+        f = new Fake(); f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); s.answer("Giulia Neri dal 5 all'8 agosto due persone 300 euro");
+        step(s.answer("no"), "Cosa vuoi correggere"); step(s.answer("tre persone"), "3 persone, 300 euro"); step(s.answer("duecentocinquanta euro"), "3 persone, 250 euro");
+        Assistant.Reply ok = s.answer("sì"); eq("corretto e salvato", ok.saved && f.last.pax == 3 && f.last.total == 250.0, true);
+        // annulla
+        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(); Assistant.Reply c = s.answer("annulla tutto"); eq("annulla", c.finished && !c.saved, true);
+        // nessuna camera libera, poi altre date
+        f = new Fake(); f.none = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); Assistant.Reply nr = s.answer("Luca Neri domani due notti tre persone");
+        eq("nessuna camera", nr.say.contains("nessuna camera libera") && !nr.finished, true); step(s.answer("sì"), "nuove date"); f.none = false; f.only = true; step(s.answer("dal 12 al 15 settembre"), "Riepilogo: Luca Neri");
         // errore del planner al salvataggio
-        f = new Fake(); f.failCreate = true; s = new Assistant(f, today, "", "riserva", ""); s.start(true); s.answer("Paolo Gialli"); s.answer("5 agosto"); s.answer("3"); s.answer("2"); s.answer("203"); s.answer("sì"); Assistant.Reply bad = s.answer("sì");
+        f = new Fake(); f.failCreate = true; f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); s.answer("Paolo Gialli dal 5 all'8 agosto due persone"); Assistant.Reply bad = s.answer("sì");
         eq("errore salvataggio", bad.finished && !bad.saved && bad.say.contains("Non sono riuscito"), true);
-        // correzione: 'no' al riepilogo ricomincia una volta
-        f = new Fake(); s = new Assistant(f, today, "", "riserva", ""); s.start(true); s.answer("Paolo Gialli"); s.answer("5 agosto"); s.answer("3"); s.answer("2"); s.answer("203"); s.answer("sì");
-        eq("ricomincia", s.answer("no").say.contains("ricominciamo"), true);
-        // risposte incomprensibili
-        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(true); s.answer("Anna Verdi"); eq("data incomprensibile", s.answer("boh").say.contains("Non ho capito la data"), true);
+        // data passata
+        s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(); step(s.answer("Anna Verdi il 3 dicembre due persone"), "Non ho capito");
+        // il nome già noto non viene sovrascritto da una risposta secca
+        f = new Fake(); f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); s.answer("Mario Rossi dal 5 all'8 agosto"); step(s.answer("Venezia"), "Non ho capito");
         System.out.println((total - fail) + "/" + total + " controlli superati" + (fail > 0 ? " — " + fail + " FALLITI" : ""));
         if (args(a)) System.exit(fail == 0 ? 0 : 1);
         System.exit(fail == 0 ? 0 : 1);

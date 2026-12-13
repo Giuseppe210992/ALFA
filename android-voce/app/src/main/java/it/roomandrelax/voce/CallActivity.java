@@ -71,7 +71,7 @@ public class CallActivity extends Activity {
             String phone = "";
             if (!test) { try { Thread.sleep(1500); } catch (InterruptedException ignored) { /* il registro chiamate si aggiorna con un attimo di ritardo */ } phone = lastNumber(); }
             assistant = new Assistant(new HttpPlanner(Prefs.url(this), Prefs.token(this)), LocalDate.now(), phone, Prefs.status(this), note);
-            Assistant.Reply r = assistant.start(false);
+            Assistant.Reply r = assistant.start();
             main.post(() -> speak(r.say, r.listen));
         });
     }
