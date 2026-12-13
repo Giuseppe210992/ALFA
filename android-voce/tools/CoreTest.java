@@ -74,6 +74,34 @@ public class CoreTest {
         s = new Assistant(new Fake(), today, "", "riserva", ""); s.start(); step(s.answer("Anna Verdi il 3 dicembre due persone"), "Non ho capito");
         // il nome già noto non viene sovrascritto da una risposta secca
         f = new Fake(); f.only = true; s = new Assistant(f, today, "", "riserva", ""); s.start(); s.answer("Mario Rossi dal 5 all'8 agosto"); step(s.answer("Venezia"), "Non ho capito");
+        // cancellazione a voce
+        eq("intento 1", Assistant.cancelIntent("cancella la prenotazione di Rossi"), "rossi");
+        eq("intento 2", Assistant.cancelIntent("annulla la prenotazione di Mario Rossi per favore"), "mario rossi per favore");
+        eq("intento 3", Assistant.cancelIntent("cancella la prenotazione"), "");
+        eq("intento 4", Assistant.cancelIntent("Mario Rossi dal 5 all'8 agosto"), null);
+        eq("intento 5", Assistant.cancelIntent("annulla tutto"), null);
+        eq("intento 6", Assistant.cancelIntent("elimina Bianchi"), "bianchi");
+        f = new Fake(); f.books.add(new Planner.Booking("b1", "Mario Rossi", "Camera 1", "2026-12-20", "2026-12-23", "prenotata"));
+        f.books.add(new Planner.Booking("b2", "Luigi Rossi", "Camera 2", "2027-01-10", "2027-01-12", "prenotata"));
+        f.books.add(new Planner.Booking("b3", "Anna Verdi", "Camera 1", "2027-02-01", "2027-02-03", "prenotata"));
+        f.books.add(new Planner.Booking("b4", "Paolo Rossi", "Camera 1", "2026-11-01", "2026-11-03", "prenotata"));
+        f.books.add(new Planner.Booking("b5", "Gigi Rossi", "Camera 2", "2027-03-01", "2027-03-03", "annullata"));
+        s = new Assistant(f, today, "", "riserva", ""); s.start();
+        step(s.answer("cancella la prenotazione di Rossi"), "Ci sono 2 prenotazioni"); eq("omonimi lista: no passate/annullate", f.cancelled, null);
+        m = s.answer("la seconda"); step(m, "Luigi Rossi, Camera 2, dal 10 gennaio al 12 gennaio 2027"); eq("non ancora cancellata", f.cancelled, null);
+        m = s.answer("sì"); eq("cancellata b2", f.cancelled + "|" + m.saved + "|" + m.finished, "b2|true|true");
+        // scelta per data o per nome
+        f.cancelled = null; s = new Assistant(f, today, "", "riserva", ""); s.startCancel(); step(s.answer("rossi"), "Ci sono 2"); step(s.answer("quella del 20 dicembre"), "Mario Rossi, Camera 1"); s.answer("sì"); eq("per data b1", f.cancelled, "b1");
+        f.cancelled = null; s = new Assistant(f, today, "", "riserva", ""); s.startCancel(); s.answer("rossi"); step(s.answer("quella di gennaio"), "Luigi Rossi");
+        f.cancelled = null; s = new Assistant(f, today, "", "riserva", ""); s.startCancel(); s.answer("rossi"); step(s.answer("Luigi"), "Luigi Rossi"); s.answer("sì"); eq("per nome b2", f.cancelled, "b2");
+        // un solo risultato: chiede conferma; no = non cancella
+        f.cancelled = null; s = new Assistant(f, today, "", "riserva", ""); s.start(); step(s.answer("cancella la prenotazione di Anna Verdi"), "Ho trovato: Anna Verdi, Camera 1, dal 1 febbraio al 3 febbraio 2027"); m = s.answer("no"); eq("no non cancella", f.cancelled == null && m.finished && !m.saved, true);
+        // nessun risultato, poi nome giusto
+        s = new Assistant(f, today, "", "riserva", ""); s.startCancel(); step(s.answer("Bianchi"), "Non trovo prenotazioni a nome bianchi"); step(s.answer("Verdi"), "Anna Verdi");
+        // omonimo scelto con risposta incomprensibile: richiede, elenca di nuovo
+        s = new Assistant(f, today, "", "riserva", ""); s.startCancel(); s.answer("rossi"); step(s.answer("boh"), "Non ho capito quale"); 
+        // intento senza nome: lo chiede
+        s = new Assistant(f, today, "", "riserva", ""); s.start(); step(s.answer("cancella una prenotazione"), "Quale prenotazione"); step(s.answer("Verdi"), "Anna Verdi");
         System.out.println((total - fail) + "/" + total + " controlli superati" + (fail > 0 ? " — " + fail + " FALLITI" : ""));
         if (args(a)) System.exit(fail == 0 ? 0 : 1);
         System.exit(fail == 0 ? 0 : 1);
@@ -88,5 +116,8 @@ public class CoreTest {
             l.add(new Room("tripla-classic", "Tripla Classic", true, 360)); if (!only) { l.add(new Room("camera-203", "203", true, 300)); l.add(new Room("camera-201", "201", false, 300)); } return l; }
         public String create(Request r) throws PlannerException { if (failCreate) throw new PlannerException("Date già occupate."); last = r; return "ok"; }
         public List<Room> rooms() { return availability("", "", 1); }
+        List<Booking> books = new ArrayList<>(); String cancelled;
+        public List<Booking> find(String w, String nb) { List<Booking> l = new ArrayList<>(); for (Booking b : books) if (b.guest.toLowerCase().contains(w.toLowerCase())) l.add(b); return l; }
+        public void cancel(String id) { cancelled = id; }
     }
 }

@@ -47,12 +47,15 @@ public class CallReceiver extends BroadcastReceiver {
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Intent no = new Intent(c, CallReceiver.class).setAction(ACTION_NO).setPackage(c.getPackageName());
         PendingIntent pno = PendingIntent.getBroadcast(c, 2, no, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent canc = new Intent(c, CallActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP).putExtra("secs", secs).putExtra("mode", "cancel");
+        PendingIntent pc = PendingIntent.getActivity(c, 3, canc, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_call)
             .setContentTitle("Chiamata terminata")
-            .setContentText("Era una prenotazione?")
+            .setContentText("Era una prenotazione o una cancellazione?")
             .setContentIntent(pi).setAutoCancel(true)
-            .addAction(new Notification.Action.Builder(null, "Sì, è una prenotazione", pi).build())
+            .addAction(new Notification.Action.Builder(null, "Prenotazione", pi).build())
+            .addAction(new Notification.Action.Builder(null, "Cancellazione", pc).build())
             .addAction(new Notification.Action.Builder(null, "No", pno).build())
             .setCategory(Notification.CATEGORY_CALL).setTimeoutAfter(15 * 60 * 1000L).build();
         nm.notify(1, n);

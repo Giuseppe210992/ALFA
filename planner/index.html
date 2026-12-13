@@ -241,6 +241,11 @@ input.switch:checked::after { left: 23px; }
         <h2 style="font-size:1rem;margin:1.4rem 0 .2rem">Copia di sicurezza</h2>
         <p class="muted">I dati restano solo su questo dispositivo. Fai spesso una copia.</p>
         <div class="actions"><button type="button" class="btn" id="bk-export">Scarica copia</button><button type="button" class="btn alt" id="bk-import">Ripristina</button></div>
+        <h2 style="font-size:1rem;margin:1.4rem 0 .2rem">Importa da un'altra app (BBPlan89…)</h2>
+        <p class="muted">Scegli il file di backup (.json o .csv). Le prenotazioni vengono aggiunte a quelle che hai già, senza cancellare nulla; prima di importare vedi un riepilogo.</p>
+        <div class="actions"><button type="button" class="btn" id="fx-import">Importa backup</button></div>
+        <input type="file" id="fx-file" accept=".json,.csv,.txt,application/json,text/csv,text/plain" hidden>
+        <p class="muted" id="fx-msg" role="status"></p>
         <input type="file" id="bk-file" accept=".json,application/json" hidden>
         <p class="muted" id="bk-msg" role="status"></p>
       </div>
@@ -763,6 +768,105 @@ $('bk-file').onchange = async (e) => {
   e.target.value = '';
 };
 
+/* ---------- import da altre app (es. BBPlan89): lettura tollerante di JSON o CSV ---------- */
+const FK = {
+  from: /^(arriv\w*|check_?in|checkin|from|dal|start\w*|inizio|data_?arrivo|data_?inizio|entrata|ingresso|begin\w*)$/,
+  to: /^(part\w*|check_?out|checkout|to|al|end\w*|fine|data_?partenza|data_?fine|uscita)$/,
+  nights: /^(notti|nights|n_?notti|numero_?notti)$/,
+  room: /^(room\w*|camera|stanza|room_?name|nome_?camera|camera_?nome|unit\w*|alloggio|risorsa)$/,
+  roomId: /^(room_?id|camera_?id|stanza_?id|id_?camera|id_?stanza|roomid|idroom)$/,
+  nome: /^(nome|first_?name|firstname|name)$/, cognome: /^(cognome|surname|last_?name|lastname)$/,
+  guest: /^(ospite|guest\w*|cliente|customer|titolare|intestatario|nominativo|full_?name|summary|title|titolo)$/,
+  phone: /^(tel\w*|phone\w*|cell\w*|mobile|telefono)$/, email: /^(e_?mail|mail)$/,
+  pax: /^(pax|persone|ospiti|adulti|adults|guests|n_?persone|numero_?persone|n_?ospiti)$/,
+  total: /^(totale|total\w*|prezzo|price|importo|amount|costo|tot)$/, deposit: /^(acconto|caparra|deposit|anticipo|versato|paid_?amount)$/,
+  notes: /^(note|notes|nota|memo|commento|comment\w*|descrizione|description)$/, source: /^(canale|channel|source|fonte|provenienza|origine|portale)$/,
+  status: /^(stato|status|state)$/, id: /^(id|uid|booking_?id|reservation_?id|codice|code)$/,
+};
+const fkey = (k) => String(k).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/[\s.\-/]+/g, '_');
+function toDateStr(v) {
+  if (v == null || v === '') return '';
+  if (typeof v === 'number' || /^\d{9,13}$/.test(String(v).trim())) { let n = Number(v); if (n < 1e11) n *= 1000; const d = new Date(n); return isNaN(d) || d.getUTCFullYear() < 1990 || d.getUTCFullYear() > 2100 ? '' : d.toISOString().slice(0, 10); }
+  const s = String(v).trim(); let m;
+  if ((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)) || (m = s.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/))) return ymd(+m[1], +m[2], +m[3]);
+  if ((m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})\b/))) return ymd(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[2], +m[1]);
+  if (/^\d{8}$/.test(s)) return ymd(+s.slice(0, 4), +s.slice(4, 6), +s.slice(6, 8));
+  return '';
+}
+function ymd(y, mo, d) { const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d && y >= 1990 && y <= 2100 ? t.toISOString().slice(0, 10) : ''; }
+const num = (v) => { if (typeof v === 'number') return v; const s = String(v == null ? '' : v).replace(/[^\d,.\-]/g, ''); if (!s) return 0; const n = s.includes(',') ? Number(s.replace(/\./g, '').replace(',', '.')) : Number(s); return isFinite(n) ? n : 0; };
+function csvRows(text) {
+  const t = text.replace(/^﻿/, ''), first = t.split(/\r?\n/, 1)[0], sep = [';', '\t', ','].map((c) => [c, first.split(c).length]).sort((a, b) => b[1] - a[1])[0][0];
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++) { const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true; else if (c === sep) { row.push(cur); cur = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(cur); cur = ''; if (row.some((x) => x.trim())) rows.push(row); row = []; } else cur += c; }
+  row.push(cur); if (row.some((x) => x.trim())) rows.push(row);
+  const head = rows.shift() || []; return rows.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i] == null ? '' : r[i]])));
+}
+function findArrays(x, out = [], depth = 0, path = '') {
+  if (depth > 6 || x == null) return out;
+  if (Array.isArray(x)) { if (x.length && x.every((o) => o && typeof o === 'object' && !Array.isArray(o))) out.push({ path, arr: x }); else x.forEach((o, i) => findArrays(o, out, depth + 1, path + '[' + i + ']')); }
+  else if (typeof x === 'object') for (const [k, v] of Object.entries(x)) findArrays(v, out, depth + 1, path + '/' + k);
+  return out;
+}
+function mapKeys(o) { const m = {}; for (const [k, v] of Object.entries(o)) { const n = fkey(k); for (const [f, re] of Object.entries(FK)) if (!(f in m) && re.test(n)) { m[f] = k; break; } } return m; }
+function parseForeign(text) {
+  let data; const t = String(text || '').trim();
+  try { data = JSON.parse(t); } catch (e) { data = null; }
+  if (data == null) { if (!t || /^PK\x03\x04|^SQLite format/.test(t)) throw new Error('formato'); data = csvRows(t); }
+  const arrays = findArrays(data);
+  let best = null;
+  for (const a of arrays) { const m = mapKeys(a.arr[0]); const all = {}; for (const o of a.arr.slice(0, 30)) Object.assign(all, mapKeys(o)); if (all.from && (all.to || all.nights)) { const sc = a.arr.length; if (!best || sc > best.arr.length) best = { ...a, m: all }; } }
+  if (!best) throw new Error('prenotazioni non trovate');
+  const roomsSrc = arrays.filter((a) => a !== best && a.arr.length <= 200 && a.arr.every((o) => { const m = mapKeys(o); return !m.from && (m.room || m.guest || m.nome || o.name || o.nome || o.title) && !m.to; }));
+  const roomById = new Map(); for (const a of roomsSrc) for (const o of a.arr) { const nm = o.name ?? o.nome ?? o.title ?? o.label ?? o.room ?? o.camera; const id = o.id ?? o.uid ?? o.key; if (nm != null && id != null) roomById.set(String(id), String(nm)); }
+  const m = best.m, out = []; let bad = 0;
+  for (const o of best.arr) {
+    const from = toDateStr(o[m.from]); let to = m.to ? toDateStr(o[m.to]) : '';
+    if (!to && m.nights && from) { const n = Math.round(num(o[m.nights])); if (n > 0) to = new Date(Date.parse(from + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10); }
+    if (!from || !to || to <= from) { bad++; continue; }
+    let nome = m.nome ? String(o[m.nome] ?? '').trim() : '', cognome = m.cognome ? String(o[m.cognome] ?? '').trim() : '';
+    if (!nome && !cognome && m.guest) { const g = String(o[m.guest] ?? '').trim().split(/\s+/); nome = g.shift() || ''; cognome = g.join(' '); }
+    const rid = m.roomId ? roomById.get(String(o[m.roomId])) || '' : '', rv = m.room ? o[m.room] : '';
+    const room = String(rid || (rv && typeof rv === 'object' ? rv.name ?? rv.nome ?? '' : roomById.get(String(rv)) || rv) || '').trim();
+    const st = String(m.status ? o[m.status] ?? '' : '').toLowerCase();
+    out.push({ from, to, nome: nome.slice(0, 60), cognome: cognome.slice(0, 60), room, phone: String(m.phone ? o[m.phone] ?? '' : '').slice(0, 40), email: String(m.email ? o[m.email] ?? '' : '').slice(0, 80),
+      pax: Math.max(1, Math.round(num(m.pax ? o[m.pax] : 0)) || 2), total: Math.max(0, num(m.total ? o[m.total] : 0)), deposit: Math.max(0, num(m.deposit ? o[m.deposit] : 0)),
+      notes: String(m.notes ? o[m.notes] ?? '' : '').slice(0, 500), source: String(m.source ? o[m.source] ?? '' : '').slice(0, 40), cancelled: /annull|cancel|storn/.test(st), ref: m.id ? String(o[m.id] ?? '') : '' });
+  }
+  return { bookings: out, bad, total: best.arr.length, rooms: [...new Set(out.map((b) => b.room).filter(Boolean))] };
+}
+function applyForeign(p, defaultRoomId) {
+  const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const rmap = new Map(); for (const r of db.rooms) { rmap.set(norm(r.name), r.id); rmap.set(norm(r.id), r.id); }
+  let added = 0, dup = 0, clash = 0, canc = 0, newRooms = 0;
+  for (const b of p.bookings) {
+    let rid = b.room ? rmap.get(norm(b.room)) : defaultRoomId;
+    if (!rid && b.room) { rid = 'r-' + uid().slice(0, 8); db.rooms.push({ id: rid, name: b.room.slice(0, 40), prop: 'Importata' }); rmap.set(norm(b.room), rid); newRooms++; }
+    if (!rid) rid = defaultRoomId;
+    const guest = (b.nome + ' ' + b.cognome).trim() || 'Ospite importato';
+    if (db.bookings.some((x) => x.roomId === rid && x.from === b.from && x.to === b.to && (x.guest || '').toLowerCase() === guest.toLowerCase())) { dup++; continue; }
+    const rec = { id: uid(), roomId: rid, from: b.from, to: b.to, status: b.cancelled ? 'annullata' : 'prenotata', ckIn: '12:00', ckOut: '10:00', nome: b.nome, cognome: b.cognome, guest, phone: b.phone, email: b.email, pax: b.pax, kids: 0, bf: false, bed: false,
+      roomPrice: b.total, extras: [], total: b.total, deposit: Math.min(b.deposit, b.total || b.deposit), paid: false, source: b.source || 'Diretto', color: 0, notes: ((b.notes ? b.notes + ' · ' : '') + 'Importata da backup').slice(0, 500), costs: [] };
+    if (!b.cancelled && live().some((x) => x.roomId === rid && overlaps(x, rec))) { clash++; continue; }
+    rec.updatedAt = Date.now(); db.bookings.push(rec); added++; if (b.cancelled) canc++;
+  }
+  if (newRooms) touch('rooms'); save(); render();
+  return 'Importate ' + added + (canc ? ' (di cui ' + canc + ' annullate)' : '') + ', già presenti ' + dup + ', in conflitto ' + clash + (p.bad ? ', non valide ' + p.bad : '') + (newRooms ? ', camere nuove ' + newRooms : '') + '.';
+}
+$('fx-import').onclick = () => $('fx-file').click();
+$('fx-file').onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return; const msg = $('fx-msg');
+  try {
+    const p = parseForeign(await f.text());
+    if (!p.bookings.length) throw new Error('vuoto');
+    const dr = db.rooms[0] ? db.rooms[0].id : '', noRoom = p.bookings.some((b) => !b.room);
+    if (!confirm('Trovate ' + p.bookings.length + ' prenotazioni' + (p.bad ? ' (' + p.bad + ' non leggibili)' : '') + (p.rooms.length ? ' in ' + p.rooms.length + ' camere: ' + p.rooms.slice(0, 6).join(', ') : '') + '.' + (noRoom && db.rooms[0] ? '\nQuelle senza camera vanno in «' + db.rooms[0].name + '».' : '') + '\nLe camere con lo stesso nome vengono riusate, le altre create. Importo?')) { msg.textContent = 'Annullato: nessuna modifica.'; e.target.value = ''; return; }
+    msg.textContent = applyForeign(p, dr);
+  } catch (err) { msg.textContent = 'Non riesco a leggere questo file (' + (err.message === 'formato' ? 'non è un file di testo .json o .csv' : err.message) + '). Nessuna modifica. Se è un backup in un altro formato, esporta le prenotazioni in CSV dall\u2019altra app e riprova.'; }
+  e.target.value = '';
+};
 
 /* ---------- sincronizzazione col server, collaboratori, agenti ---------- */
 const SYNC_KEY = 'rr-planner-sync';

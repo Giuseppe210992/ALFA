@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
         root.addView(button("Concedi i permessi", v -> askPermissions()));
         root.addView(text("Prove", 18, Color.BLACK));
         root.addView(button("Prova la connessione al planner", v -> testConnection()));
+        root.addView(button("Prova la cancellazione a voce", v -> startActivity(new Intent(this, CallActivity.class).putExtra("test", true).putExtra("mode", "cancel"))));
         root.addView(button("Prova l'assistente adesso", v -> startActivity(new Intent(this, CallActivity.class).putExtra("test", true))));
         result = text("", 14, Color.DKGRAY); root.addView(result);
         root.addView(text("Se il telefono blocca le app in background (Huawei/Honor, Xiaomi, Samsung), consenti l'avvio automatico e togli il risparmio energetico per Planner Voce, altrimenti non si accorge che hai riagganciato. Il registro chiamate serve solo a compilare il numero dell'ospite.", 12, Color.GRAY));

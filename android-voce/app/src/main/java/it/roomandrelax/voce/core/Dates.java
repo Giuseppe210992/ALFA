@@ -22,6 +22,9 @@ public final class Dates {
         return 0;
     }
 
+    /** Mese (1-12) nominato nel testo, 0 se nessuno. */
+    public static int monthIn(String text) { for (String w : Num.norm(text).split(" ")) { int m = month(w); if (m > 0) return m; } return 0; }
+
     private static Integer dayNumber(String tok) {
         if (tok.matches("\\d{1,2}")) return Integer.parseInt(tok);
         if (tok.equals("primo")) return 1;

@@ -15,12 +15,13 @@ public final class Assistant {
         Reply(String say, boolean listen, boolean finished, boolean saved) { this.say = say; this.listen = listen; this.finished = finished; this.saved = saved; }
     }
 
-    private enum Step { FILL, ROOM, CONFIRM, CORRECT, RETRY, END }
+    private enum Step { FILL, ROOM, CONFIRM, CORRECT, RETRY, END, C_NAME, C_PICK, C_CONFIRM }
     private enum YN { YES, NO, UNKNOWN }
 
     private final Planner planner; private final LocalDate today; private final String phone, status, callNote;
     private Step step = Step.FILL; private int misses = 0; private boolean firstFill = true;
     private String nome = "", cognome = ""; private LocalDate from, to; private int pax = 0; private Double priceGiven;
+    private List<Planner.Booking> cands = new ArrayList<>(); private Planner.Booking target; private String cName = "";
     private List<Planner.Room> free = new ArrayList<>(); private Planner.Room room; private double price;
 
     public Assistant(Planner planner, LocalDate today, String phone, String status, String callNote) {
@@ -31,6 +32,79 @@ public final class Assistant {
 
     public Reply start() {
         return ask("Dimmi in una sola frase: nome e cognome, date di arrivo e partenza, quante persone e il prezzo. Per esempio: Mario Rossi, dal 5 all'8 agosto, due persone, 300 euro.");
+    }
+
+    /** Parte direttamente dalla cancellazione (pulsante "Cancellazione" della notifica). */
+    public Reply startCancel() { step = Step.C_NAME; return ask("Quale prenotazione vuoi cancellare? Dimmi nome e cognome, per esempio: Rossi."); }
+
+    private static final java.util.regex.Pattern CANC = java.util.regex.Pattern.compile("^(?:.* )?(?:cancella\\w*|annulla\\w*|elimina\\w*|disdic\\w*|disdetta)(?: (?:la|le|una|questa))?(?: (?:prenotazione|prenotazioni|disdetta))?(?: (?:di|del|della|dei|a nome di|a nome|per|intestata a))?(?: (.*))?$");
+    private static final java.util.Set<String> NOISE = new java.util.HashSet<>(java.util.Arrays.asList("signor", "signora", "sig", "dottor", "dott", "per", "favore", "grazie", "di", "del", "della", "la", "il", "prenotazione", "prenotazioni", "a", "nome", "che", "ha", "chiamato", "adesso", "ora"));
+
+    /** Se la frase è una richiesta di cancellazione ("cancella la prenotazione di Rossi") restituisce il nome (anche vuoto), altrimenti null. */
+    public static String cancelIntent(String text) {
+        String n = Num.norm(text).trim();
+        if (!(n.startsWith("cancella") || n.startsWith("annulla") || n.startsWith("elimina") || n.startsWith("disdic") || n.contains("disdetta") || ((n.contains("cancella") || n.contains("annulla")) && n.contains("prenotazione")))) return null;
+        if (n.equals("annulla") || n.startsWith("annulla tutto")) return null;
+        java.util.regex.Matcher m = CANC.matcher(n); if (!m.matches()) return "";
+        return m.group(1) == null ? "" : m.group(1).trim();
+    }
+
+    private static List<String> nameTokens(String s) {
+        List<String> t = new ArrayList<>(); for (String w : Num.norm(s).split(" ")) if (w.length() >= 2 && !NOISE.contains(w)) t.add(w); return t;
+    }
+
+    private Reply cancelSearch(String raw) {
+        List<String> tok = nameTokens(raw);
+        if (tok.isEmpty()) return again("Non ho capito il nome. Di chi è la prenotazione da cancellare?");
+        String key = tok.get(0); for (String w : tok) if (w.length() > key.length()) key = w;
+        List<Planner.Booking> all;
+        try { all = planner.find(key, today.toString()); } catch (Planner.PlannerException e) { return end("Non riesco a cercare nel planner: " + e.getMessage(), false); }
+        List<Planner.Booking> l = new ArrayList<>();
+        for (Planner.Booking b : all) {
+            if ("annullata".equals(b.status) || b.to.compareTo(today.toString()) < 0) continue;
+            String g = Num.norm(b.guest); boolean ok = true; for (String w : tok) if (!g.contains(w)) ok = false;
+            if (ok) l.add(b);
+        }
+        l.sort((a, b) -> a.from.compareTo(b.from));
+        cName = raw; cands = l; misses = 0;
+        if (l.isEmpty()) { step = Step.C_NAME; return ask("Non trovo prenotazioni a nome " + String.join(" ", tok) + " da oggi in poi. Dimmi di nuovo il nome, oppure di' basta."); }
+        if (l.size() == 1) return cancelConfirm(l.get(0));
+        step = Step.C_PICK; return ask("Ci sono " + l.size() + " prenotazioni con questo nome. " + candList() + " Quale vuoi cancellare?");
+    }
+
+    private String describe(Planner.Booking b) {
+        LocalDate f = LocalDate.parse(b.from), t = LocalDate.parse(b.to);
+        return b.guest + ", " + b.room + ", dal " + Dates.say(f) + " al " + Dates.say(t) + (f.getYear() != today.getYear() ? " " + f.getYear() : "");
+    }
+
+    private String candList() {
+        String[] ord = {"la prima", "la seconda", "la terza", "la quarta", "la quinta", "la sesta", "la settima", "l'ottava"};
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < cands.size() && i < ord.length; i++) b.append(ord[i].substring(0, 1).toUpperCase()).append(ord[i].substring(1)).append(": ").append(describe(cands.get(i))).append(". ");
+        return b.toString().trim();
+    }
+
+    private Planner.Booking pickBooking(String t) {
+        String n = Num.norm(t); String[] ord = {"prima", "seconda", "terza", "quarta", "quinta", "sesta", "settima", "ottava"};
+        for (int i = 0; i < cands.size() && i < ord.length; i++) if (n.contains(ord[i])) return cands.get(i);
+        LocalDate d = Dates.parse(t, today);
+        if (d != null) { Planner.Booking hit = null; int c = 0; for (Planner.Booking b : cands) if (b.from.equals(d.toString())) { hit = b; c++; } if (c == 1) return hit;
+            if (c == 0) { c = 0; for (Planner.Booking b : cands) if (b.from.compareTo(d.toString()) <= 0 && b.to.compareTo(d.toString()) > 0) { hit = b; c++; } if (c == 1) return hit; } }
+        int mo = Dates.monthIn(t);
+        if (mo > 0) { Planner.Booking h = null; int k = 0; for (Planner.Booking b : cands) if (LocalDate.parse(b.from).getMonthValue() == mo) { h = b; k++; } if (k == 1) return h; }
+        Planner.Booking hit = null; int c = 0;
+        for (Planner.Booking b : cands) { String g = Num.norm(b.guest + " " + b.room); boolean ok = false; for (String w : nameTokens(t)) if (g.contains(w)) ok = true; if (ok) { hit = b; c++; } }
+        return c == 1 ? hit : null;
+    }
+
+    private Reply cancelConfirm(Planner.Booking b) {
+        target = b; step = Step.C_CONFIRM; misses = 0;
+        return ask("Ho trovato: " + describe(b) + ". Vuoi davvero cancellarla? Dì sì per confermare.");
+    }
+
+    private Reply cancelDo() {
+        try { planner.cancel(target.id); } catch (Planner.PlannerException e) { return end("Non sono riuscito a cancellare: " + e.getMessage(), false); }
+        return end("Fatto. Ho cancellato la prenotazione di " + target.guest + ", " + target.room + ", dal " + Dates.say(LocalDate.parse(target.from)) + " al " + Dates.say(LocalDate.parse(target.to)) + ". Resta in archivio come annullata.", true);
     }
 
     private Reply ask(String s) { return new Reply(s, true, false, false); }
@@ -66,7 +140,20 @@ public final class Assistant {
         String t = text == null ? "" : text.trim();
         if (t.isEmpty()) return again("Non ho sentito. Puoi ripetere?");
         if (wantsCancel(t)) return end("Va bene, annullato. Non ho salvato nulla.", false);
+        if (step == Step.FILL && firstFill) { String ci = cancelIntent(t); if (ci != null) { step = Step.C_NAME; firstFill = false; return ci.isEmpty() ? ask("Quale prenotazione vuoi cancellare? Dimmi nome e cognome.") : cancelSearch(ci); } }
         switch (step) {
+            case C_NAME: { String ci = cancelIntent(t); return cancelSearch(ci != null && !ci.isEmpty() ? ci : t); }
+            case C_PICK: {
+                Planner.Booking b = pickBooking(t);
+                if (b == null) return again("Non ho capito quale. " + candList() + " Dimmi la prima, la seconda, oppure la data di arrivo.");
+                return cancelConfirm(b);
+            }
+            case C_CONFIRM: {
+                YN y = yesNo(t);
+                if (y == YN.YES) return cancelDo();
+                if (y == YN.NO) return end("Va bene, non cancello nulla.", false);
+                return again("Vuoi cancellarla? Rispondi sì o no.");
+            }
             case FILL: return fill(t, null);
             case CORRECT: return correct(t);
             case ROOM: {

@@ -83,4 +83,19 @@ public final class HttpPlanner implements Planner {
             return r.optString("guest", q.nome) + " " + r.optString("from", q.from) + " → " + r.optString("to", q.to);
         } catch (JSONException e) { throw new PlannerException("Risposta del planner non valida."); }
     }
+
+    @Override public List<Booking> find(String word, String notBefore) throws PlannerException {
+        try {
+            JSONObject r = call("list_bookings", new JSONObject().put("query", word).put("from", notBefore).put("to", "2100-01-01").put("limit", 200));
+            List<Booking> out = new ArrayList<>(); JSONArray a = r.getJSONArray("bookings");
+            for (int i = 0; i < a.length(); i++) { JSONObject o = a.getJSONObject(i);
+                out.add(new Booking(o.getString("id"), o.optString("guest", ""), o.optString("room", ""), o.getString("from"), o.getString("to"), o.optString("status", "prenotata"))); }
+            return out;
+        } catch (JSONException e) { throw new PlannerException("Risposta del planner non valida."); }
+    }
+
+    @Override public void cancel(String id) throws PlannerException {
+        try { call("cancel_booking", new JSONObject().put("id", id)); }
+        catch (JSONException e) { throw new PlannerException("Risposta del planner non valida."); }
+    }
 }
