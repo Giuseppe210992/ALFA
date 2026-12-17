@@ -1,0 +1,63 @@
+{
+ "slot": {
+  "0": {
+   "chiave": "venditrice_nome"
+  },
+  "1": {
+   "chiave": "venditrice_cf"
+  },
+  "2": {
+   "chiave": "proposta_data"
+  },
+  "3": {
+   "chiave": "proponente_nome"
+  },
+  "4": {
+   "chiave": "proponente_cf"
+  },
+  "5": {
+   "chiave": "immobile_via"
+  },
+  "6": {
+   "chiave": "foglio"
+  },
+  "7": {
+   "chiave": "particella"
+  },
+  "8": {
+   "chiave": "subalterni"
+  },
+  "9": {
+   "chiave": "prezzo_pubblicizzato",
+   "fmt": "migliaia"
+  },
+  "10": {
+   "chiave": "prezzo_pubblicizzato",
+   "fmt": "lettere"
+  },
+  "11": {
+   "chiave": "offerta",
+   "fmt": "migliaia"
+  },
+  "12": {
+   "chiave": "offerta",
+   "fmt": "resto"
+  },
+  "13": {
+   "chiave": "offerta",
+   "fmt": "lettere"
+  },
+  "14": {
+   "chiave": "minimo",
+   "fmt": "cifre"
+  },
+  "15": {
+   "chiave": "minimo",
+   "fmt": "lettere",
+   "libero": true
+  },
+  "16": {
+   "chiave": "data_dichiarazione"
+  }
+ }
+}

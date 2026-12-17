@@ -1,0 +1,22 @@
+{
+ "slot": {
+  "0": {
+   "chiave": "nome_cognome"
+  },
+  "1": {
+   "chiave": "cf"
+  },
+  "2": {
+   "chiave": "data",
+   "fmt": "gg"
+  },
+  "3": {
+   "chiave": "data",
+   "fmt": "mm"
+  },
+  "4": {
+   "chiave": "data",
+   "fmt": "aaaa"
+  }
+ }
+}
