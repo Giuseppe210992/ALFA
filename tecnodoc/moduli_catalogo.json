@@ -1,0 +1,119 @@
+{
+ "versione": 1,
+ "moduli": [
+  {
+   "id": "residenza",
+   "nome": "Dichiarazione di residenza (Minturno, Allegato 1)",
+   "tipo": "pdf-con-campi (242)",
+   "fonti": [
+    "identita",
+    "manuale"
+   ],
+   "note": "familiari fino a 4; patente/targhe/studio non compilati"
+  },
+  {
+   "id": "non_accettazione",
+   "nome": "Dichiarazione di non accettazione",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "visura",
+    "manuale"
+   ],
+   "note": ""
+  },
+  {
+   "id": "accettazione",
+   "nome": "Dichiarazione di accettazione proposta",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "visura",
+    "manuale"
+   ],
+   "note": "fino a 2 venditori"
+  },
+  {
+   "id": "restituzione_assegno",
+   "nome": "Restituzione assegno",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "manuale"
+   ],
+   "note": ""
+  },
+  {
+   "id": "nulla_a_pretendere",
+   "nome": "Dichiarazione nulla a pretendere",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "manuale"
+   ],
+   "note": "esiste anche in Word identico"
+  },
+  {
+   "id": "fattura",
+   "nome": "Fattura servizi",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "manuale"
+   ],
+   "note": "IVA 22%; numero e data manuali; anno corrente"
+  },
+  {
+   "id": "proroga_rogito",
+   "nome": "Modifica data rogito notarile",
+   "tipo": "pdf-overlay",
+   "fonti": [
+    "identita",
+    "manuale"
+   ],
+   "note": ""
+  },
+  {
+   "id": "acqualatina_b",
+   "nome": "Acqualatina Modulo B",
+   "tipo": "pdf-overlay (11 pagine)",
+   "fonti": [
+    "identita",
+    "bolletta",
+    "manuale"
+   ],
+   "note": "l'originale ha segni preimpostati: usare copia pulita"
+  },
+  {
+   "id": "tari",
+   "nome": "Dichiarazione TARI (Minturno)",
+   "tipo": "pdf-overlay (2 pagine)",
+   "fonti": [
+    "identita",
+    "visura",
+    "manuale"
+   ],
+   "note": ""
+  },
+  {
+   "id": "accesso_atti",
+   "nome": "Richiesta accesso atti (Urbanistica)",
+   "tipo": "pdf-overlay (3 pagine)",
+   "fonti": [
+    "identita",
+    "visura",
+    "manuale"
+   ],
+   "note": ""
+  },
+  {
+   "id": "antiriciclaggio",
+   "nome": "Adeguata verifica art.17 D.lgs 231/2007",
+   "tipo": "docx->pdf-overlay",
+   "fonti": [
+    "identita"
+   ],
+   "note": "solo dati anagrafici e documento; PEP e rischio a mano"
+  }
+ ]
+}
